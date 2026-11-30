@@ -17,6 +17,7 @@ return new class extends Migration
             $table->string('uid')->unique();
             $table->integer('tipo_pessoa')->default(0);
             $table->string('email')->unique();
+            $table->string('senha')->nullable();
             $table->string('cpf', 11)->nullable();
             $table->string('nome')->nullable();
             $table->string('sobrenome')->nullable();
@@ -33,6 +34,7 @@ return new class extends Migration
                 'uid' => 'pf-001',
                 'tipo_pessoa' => 0,
                 'email' => 'ana.silva@example.com',
+                'senha' => bcrypt('senha123'),
                 'cpf' => '52998224725',
                 'nome' => 'Ana Silva',
                 'sobrenome' => 'Silva',
@@ -48,6 +50,7 @@ return new class extends Migration
                 'uid' => 'pf-002',
                 'tipo_pessoa' => 0,
                 'email' => 'bruno.santos@example.com',
+                'senha' => bcrypt('senha123'),
                 'cpf' => '11144477735',
                 'nome' => 'Bruno',
                 'sobrenome' => 'Santos',
@@ -63,6 +66,7 @@ return new class extends Migration
                 'uid' => 'pj-001',
                 'tipo_pessoa' => 1,
                 'email' => 'contato@acme.example',
+                'senha' => bcrypt('senha123'),
                 'cpf' => null,
                 'nome' => null,
                 'sobrenome' => null,
@@ -78,6 +82,7 @@ return new class extends Migration
                 'uid' => 'pj-002',
                 'tipo_pessoa' => 1,
                 'email' => 'contato@horizonte.example',
+                'senha' => bcrypt('senha123'),
                 'cpf' => null,
                 'nome' => null,
                 'sobrenome' => null,

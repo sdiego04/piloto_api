@@ -18,6 +18,9 @@ class RepositorioAutenticacaoDB implements RepositorioAutenticacao
             'senha_hash' => $autenticacao->getSenha()->getHash(),
             'token' => $autenticacao->getToken()?->getValor(),
             'data_expiracao_token' => $autenticacao->getToken()?->getDataExpiracao(),
+            'refresh_token' => $autenticacao->getRefreshToken()?->getValor(),
+            'data_expiracao_refresh_token' => $autenticacao->getRefreshToken()?->getDataExpiracao(),
+            'refresh_token_revogado' => false,
             'ativo' => $autenticacao->isAtivo(),
             'created_at' => $autenticacao->getDataCriacao(),
             'updated_at' => $autenticacao->getDataAtualizacao(),
@@ -32,6 +35,9 @@ class RepositorioAutenticacaoDB implements RepositorioAutenticacao
                 'senha_hash' => $autenticacao->getSenha()->getHash(),
                 'token' => $autenticacao->getToken()?->getValor(),
                 'data_expiracao_token' => $autenticacao->getToken()?->getDataExpiracao(),
+                'refresh_token' => $autenticacao->getRefreshToken()?->getValor(),
+                'data_expiracao_refresh_token' => $autenticacao->getRefreshToken()?->getDataExpiracao(),
+                'refresh_token_revogado' => $autenticacao->getRefreshToken()?->isRevogado() ?? false,
                 'ativo' => $autenticacao->isAtivo(),
                 'updated_at' => $autenticacao->getDataAtualizacao(),
             ]);
@@ -74,6 +80,30 @@ class RepositorioAutenticacaoDB implements RepositorioAutenticacao
         return $this->mapearParaEntidade($registro);
     }
 
+    public function obterPorRefreshToken(string $refreshToken): ?Autenticacao
+    {
+        $registro = DB::table($this->tabela)
+            ->where('refresh_token', $refreshToken)
+            ->where('refresh_token_revogado', false)
+            ->first();
+
+        if (!$registro) {
+            return null;
+        }
+
+        return $this->mapearParaEntidade($registro);
+    }
+
+    public function revogarRefreshToken(int $autenticacaoId): void
+    {
+        DB::table($this->tabela)
+            ->where('id', $autenticacaoId)
+            ->update([
+                'refresh_token_revogado' => true,
+                'updated_at' => new DateTime(),
+            ]);
+    }
+
     public function deletar(int $id): void
     {
         DB::table($this->tabela)->delete($id);
@@ -104,6 +134,9 @@ class RepositorioAutenticacaoDB implements RepositorioAutenticacao
             $registro->senha_hash,
             $registro->token,
             $registro->data_expiracao_token,
+            $registro->refresh_token,
+            $registro->data_expiracao_refresh_token,
+            (bool) $registro->refresh_token_revogado,
             new DateTime($registro->created_at),
             new DateTime($registro->updated_at),
             (bool) $registro->ativo

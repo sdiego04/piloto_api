@@ -24,7 +24,7 @@ class Token
     {
         $token = bin2hex(random_bytes(32));
         $dataExpiracao = new DateTime();
-        $dataExpiracao->add(new DateInterval('PT24H')); // 24 horas
+        $dataExpiracao->add(new DateInterval('PT15M')); // 15 minutos
 
         return new self($token, $dataExpiracao);
     }

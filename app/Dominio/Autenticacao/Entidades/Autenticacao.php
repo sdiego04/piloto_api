@@ -4,6 +4,7 @@ namespace App\Dominio\Autenticacao\Entidades;
 
 use App\Dominio\Autenticacao\ValueObjects\Senha;
 use App\Dominio\Autenticacao\ValueObjects\Token;
+use App\Dominio\Autenticacao\ValueObjects\RefreshToken;
 use DateTime;
 
 class Autenticacao
@@ -12,6 +13,7 @@ class Autenticacao
     private int $usuarioId;
     private Senha $senha;
     private ?Token $token;
+    private ?RefreshToken $refreshToken;
     private DateTime $dataCriacao;
     private DateTime $dataAtualizacao;
     private bool $ativo;
@@ -23,6 +25,7 @@ class Autenticacao
         $this->usuarioId = $usuarioId;
         $this->senha = $senha;
         $this->token = null;
+        $this->refreshToken = null;
         $this->dataCriacao = new DateTime();
         $this->dataAtualizacao = new DateTime();
         $this->ativo = true;
@@ -40,6 +43,9 @@ class Autenticacao
         string $senhaHash,
         ?string $token,
         ?string $dataExpiracao,
+        ?string $refreshToken,
+        ?string $dataExpiracaoRefreshToken,
+        bool $refreshTokenRevogado,
         DateTime $dataCriacao,
         DateTime $dataAtualizacao,
         bool $ativo
@@ -54,6 +60,10 @@ class Autenticacao
             $autenticacao->token = Token::deBd($token, $dataExpiracao);
         }
 
+        if ($refreshToken && $dataExpiracaoRefreshToken) {
+            $autenticacao->refreshToken = RefreshToken::deBd($refreshToken, $dataExpiracaoRefreshToken, $refreshTokenRevogado);
+        }
+
         return $autenticacao;
     }
 
@@ -64,9 +74,33 @@ class Autenticacao
         return $this->token;
     }
 
+    public function gerarRefreshToken(): RefreshToken
+    {
+        $this->refreshToken = RefreshToken::gerar();
+        $this->dataAtualizacao = new DateTime();
+        return $this->refreshToken;
+    }
+
     public function verificarSenha(string $senhaPlana): bool
     {
         return $this->senha->verificar($senhaPlana);
+    }
+
+    public function renovarAccessToken(): Token
+    {
+        if (!$this->refreshToken || !$this->refreshToken->estaValido()) {
+            throw new \DomainException("Refresh token inválido ou expirado");
+        }
+
+        return $this->gerarToken();
+    }
+
+    public function revogarRefreshToken(): void
+    {
+        if ($this->refreshToken) {
+            $this->refreshToken->revogar();
+            $this->dataAtualizacao = new DateTime();
+        }
     }
 
     public function alterarSenha(string $novaSenha): void
@@ -77,6 +111,7 @@ class Autenticacao
 
         $this->senha = Senha::criar($novaSenha);
         $this->token = null;
+        $this->refreshToken = null;
         $this->dataAtualizacao = new DateTime();
     }
 
@@ -84,6 +119,7 @@ class Autenticacao
     {
         $this->ativo = false;
         $this->token = null;
+        $this->refreshToken = null;
         $this->dataAtualizacao = new DateTime();
     }
 
@@ -111,6 +147,11 @@ class Autenticacao
     public function getToken(): ?Token
     {
         return $this->token;
+    }
+
+    public function getRefreshToken(): ?RefreshToken
+    {
+        return $this->refreshToken;
     }
 
     public function getDataCriacao(): DateTime

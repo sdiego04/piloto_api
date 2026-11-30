@@ -6,9 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Dominio\Autenticacao\Contratos\RepositorioAutenticacao;
 use App\Dominio\Autenticacao\Servicos\ServicoDominioCriarAutenticacao;
 use App\Dominio\Autenticacao\Servicos\ServicoDominioLoginAutenticacao;
+use App\Dominio\Autenticacao\Servicos\ServicoDominioLogoutAutenticacao;
+use App\Dominio\Autenticacao\Servicos\ServicoDominioRenovarAccessToken;
 use App\Dominio\Autenticacao\DTOS\AutenticacaoDTO;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class ControladorAutenticacao extends Controller
 {
@@ -54,33 +58,48 @@ class ControladorAutenticacao extends Controller
     }
 
     /**
-     * Realizar login
-     * POST /api/autenticacao/login
+     * Realizar login por e-mail
+     * POST /api/v1/autenticacao/login
      */
     public function login(Request $request): JsonResponse
     {
         try {
             $validado = $request->validate([
-                'usuarioId' => 'required|integer|exists:users,id',
+                'email' => 'required|email',
                 'senha' => 'required|string',
             ]);
 
+            $usuario = DB::table('usuarios')->where('email', $validado['email'])->first();
+            if (!$usuario || !Hash::check($validado['senha'], (string) $usuario->senha)) {
+                return response()->json([
+                    'erro' => 'Email ou senha incorretos',
+                ], 401);
+            }
+
+            if (!$this->repositorio->obterPorUsuarioId($usuario->id)) {
+                $criar = new ServicoDominioCriarAutenticacao($this->repositorio);
+                $criar->executar($usuario->id, $validado['senha']);
+            }
+
             $servico = new ServicoDominioLoginAutenticacao($this->repositorio);
-            $resultado = $servico->executar(
-                $validado['usuarioId'],
-                $validado['senha']
-            );
+            $resultado = $servico->executar($usuario->id, $validado['senha']);
+            $nome = $usuario->nome ?: ($usuario->nome_fantasia ?: $usuario->email);
 
             return response()->json([
                 'mensagem' => 'Login realizado com sucesso',
-                'dados' => [
-                    'token' => $resultado['token'],
-                    'dataExpiracao' => $resultado['dataExpiracao'],
-                ],
+                'dados' => array_merge($resultado, [
+                    'usuarioId' => $usuario->id,
+                    'email' => $usuario->email,
+                    'nome' => $nome,
+                ]),
             ], 200);
         } catch (\DomainException $e) {
+            $mensagem = $e->getMessage() === 'Autenticação não encontrada'
+                ? 'Email ou senha incorretos'
+                : $e->getMessage();
+
             return response()->json([
-                'erro' => $e->getMessage(),
+                'erro' => $mensagem,
             ], 401);
         } catch (\Throwable $e) {
             return response()->json([
@@ -90,74 +109,62 @@ class ControladorAutenticacao extends Controller
     }
 
     /**
-     * Obter autenticação por ID
-     * GET /api/autenticacao/{id}
+     * Renovar access token com o refresh token do domínio
+     * POST /api/v1/autenticacao/renovar
      */
-    public function obter(int $id): JsonResponse
+    public function renovar(Request $request): JsonResponse
     {
         try {
-            $autenticacao = $this->repositorio->obterPorId($id);
+            $validado = $request->validate([
+                'refresh_token' => 'required|string',
+            ]);
 
-            if (!$autenticacao) {
-                return response()->json([
-                    'erro' => 'Autenticação não encontrada',
-                ], 404);
-            }
-
-            $dto = new AutenticacaoDTO(
-                $autenticacao->getId(),
-                $autenticacao->getUsuarioId(),
-                $autenticacao->getToken()?->getValor(),
-                $autenticacao->getToken()?->getDataExpiracao()->format('Y-m-d H:i:s'),
-                $autenticacao->getDataCriacao()->format('Y-m-d H:i:s'),
-                $autenticacao->getDataAtualizacao()->format('Y-m-d H:i:s'),
-                $autenticacao->isAtivo()
-            );
+            $servico = new ServicoDominioRenovarAccessToken($this->repositorio);
+            $resultado = $servico->executar($validado['refresh_token']);
 
             return response()->json([
-                'dados' => $dto->toArray(),
+                'mensagem' => 'Token renovado com sucesso',
+                'dados' => $resultado,
             ], 200);
+        } catch (\DomainException $e) {
+            return response()->json([
+                'erro' => $e->getMessage(),
+            ], 401);
         } catch (\Throwable $e) {
             return response()->json([
-                'erro' => 'Erro ao obter autenticação',
+                'erro' => 'Erro ao renovar token',
             ], 500);
         }
     }
 
     /**
-     * Obter autenticação por usuário
-     * GET /api/autenticacao/usuario/{usuarioId}
+     * Revogar refresh token
+     * POST /api/v1/autenticacao/logout
      */
-    public function obterPorUsuario(int $usuarioId): JsonResponse
+    public function logout(Request $request): JsonResponse
     {
         try {
-            $autenticacao = $this->repositorio->obterPorUsuarioId($usuarioId);
+            $validado = $request->validate([
+                'usuarioId' => 'required|integer',
+            ]);
 
-            if (!$autenticacao) {
-                return response()->json([
-                    'erro' => 'Autenticação não encontrada',
-                ], 404);
-            }
-
-            $dto = new AutenticacaoDTO(
-                $autenticacao->getId(),
-                $autenticacao->getUsuarioId(),
-                $autenticacao->getToken()?->getValor(),
-                $autenticacao->getToken()?->getDataExpiracao()->format('Y-m-d H:i:s'),
-                $autenticacao->getDataCriacao()->format('Y-m-d H:i:s'),
-                $autenticacao->getDataAtualizacao()->format('Y-m-d H:i:s'),
-                $autenticacao->isAtivo()
-            );
+            $servico = new ServicoDominioLogoutAutenticacao($this->repositorio);
+            $servico->executar($validado['usuarioId']);
 
             return response()->json([
-                'dados' => $dto->toArray(),
+                'mensagem' => 'Logout realizado com sucesso',
             ], 200);
+        } catch (\DomainException $e) {
+            return response()->json([
+                'erro' => $e->getMessage(),
+            ], 401);
         } catch (\Throwable $e) {
             return response()->json([
-                'erro' => 'Erro ao obter autenticação',
+                'erro' => 'Erro ao realizar logout',
             ], 500);
         }
     }
+
 
     /**
      * Alterar senha
@@ -257,48 +264,6 @@ class ControladorAutenticacao extends Controller
             ], 500);
         }
     }
-
-    /**
-     * Listar todas as autenticações
-     * GET /api/autenticacao?pagina=1&limite=10
-     */
-    public function listar(Request $request): JsonResponse
-    {
-        try {
-            $pagina = $request->query('pagina', 1);
-            $limite = $request->query('limite', 10);
-
-            $autenticacoes = $this->repositorio->listar($pagina, $limite);
-            $total = $this->repositorio->contar();
-
-            $dtos = array_map(function ($autenticacao) {
-                return new AutenticacaoDTO(
-                    $autenticacao->getId(),
-                    $autenticacao->getUsuarioId(),
-                    $autenticacao->getToken()?->getValor(),
-                    $autenticacao->getToken()?->getDataExpiracao()->format('Y-m-d H:i:s'),
-                    $autenticacao->getDataCriacao()->format('Y-m-d H:i:s'),
-                    $autenticacao->getDataAtualizacao()->format('Y-m-d H:i:s'),
-                    $autenticacao->isAtivo()
-                );
-            }, $autenticacoes);
-
-            return response()->json([
-                'dados' => array_map(fn($dto) => $dto->toArray(), $dtos),
-                'paginacao' => [
-                    'pagina' => $pagina,
-                    'limite' => $limite,
-                    'total' => $total,
-                    'totalPaginas' => ceil($total / $limite),
-                ],
-            ], 200);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'erro' => 'Erro ao listar autenticações',
-            ], 500);
-        }
-    }
-
     /**
      * Deletar autenticação
      * DELETE /api/autenticacao/{id}

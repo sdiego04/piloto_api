@@ -16,6 +16,10 @@ interface RepositorioAutenticacao
 
     public function obterPorToken(string $token): ?Autenticacao;
 
+    public function obterPorRefreshToken(string $refreshToken): ?Autenticacao;
+
+    public function revogarRefreshToken(int $autenticacaoId): void;
+
     public function deletar(int $id): void;
 
     public function listar(int $pagina = 1, int $limite = 10): array;

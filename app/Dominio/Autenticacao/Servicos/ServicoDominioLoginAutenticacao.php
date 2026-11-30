@@ -26,12 +26,16 @@ class ServicoDominioLoginAutenticacao
             throw new \DomainException("Senha incorreta");
         }
 
-        $token = $autenticacao->gerarToken();
+        $accessToken = $autenticacao->gerarToken();
+        $refreshToken = $autenticacao->gerarRefreshToken();
         $this->repositorio->atualizar($autenticacao);
 
         return [
-            'token' => $token->getValor(),
-            'dataExpiracao' => $token->getDataExpiracao(),
+            'access_token' => $accessToken->getValor(),
+            'access_token_expires_in' => 900, // 15 minutos em segundos
+            'refresh_token' => $refreshToken->getValor(),
+            'refresh_token_expires_in' => 604800, // 7 dias em segundos
+            'token_type' => 'Bearer',
         ];
     }
 }

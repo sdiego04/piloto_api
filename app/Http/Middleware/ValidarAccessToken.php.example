@@ -1,0 +1,99 @@
+<?php
+
+/**
+ * Exemplo de Middleware para Validação de Access Token
+ * 
+ * Arquivo: app/Http/Middleware/ValidarAccessToken.php
+ * 
+ * Registrar em: app/Http/Kernel.php
+ * ```php
+ * protected $routeMiddleware = [
+ *     // ... outros middlewares
+ *     'auth:api' => \App\Http\Middleware\ValidarAccessToken::class,
+ * ];
+ * ```
+ */
+
+namespace App\Http\Middleware;
+
+use App\Dominio\Autenticacao\Contratos\RepositorioAutenticacao;
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class ValidarAccessToken
+{
+    public function __construct(
+        private RepositorioAutenticacao $repositorio
+    ) {}
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        // 1. Extrair token do header Authorization
+        $token = $this->extrairTokenDoHeader($request);
+
+        if (!$token) {
+            return response()->json(
+                ['error' => 'Token não fornecido'],
+                401
+            );
+        }
+
+        // 2. Buscar autenticação pelo access token
+        $autenticacao = $this->repositorio->obterPorToken($token);
+
+        if (!$autenticacao) {
+            return response()->json(
+                ['error' => 'Token inválido'],
+                401
+            );
+        }
+
+        // 3. Verificar se autenticação está ativa
+        if (!$autenticacao->isAtivo()) {
+            return response()->json(
+                ['error' => 'Autenticação inativa'],
+                401
+            );
+        }
+
+        // 4. Verificar se access token não expirou
+        $tokenObj = $autenticacao->getToken();
+        
+        if (!$tokenObj || $tokenObj->estaExpirado()) {
+            return response()->json(
+                ['error' => 'Access token expirado'],
+                401
+            );
+        }
+
+        // 5. Atualizar $request->user() com o usuário autenticado
+        // Assumindo que User model tem método find()
+        $user = \App\Models\User::find($autenticacao->getUsuarioId());
+        
+        if (!$user) {
+            return response()->json(
+                ['error' => 'Usuário não encontrado'],
+                401
+            );
+        }
+
+        $request->setUserResolver(function () use ($user) {
+            return $user;
+        });
+
+        return $next($request);
+    }
+
+    private function extrairTokenDoHeader(Request $request): ?string
+    {
+        $header = $request->header('Authorization', '');
+
+        // Formato esperado: "Bearer <token>"
+        if (!str_starts_with($header, 'Bearer ')) {
+            return null;
+        }
+
+        return substr($header, 7); // Remove "Bearer " (7 caracteres)
+    }
+}

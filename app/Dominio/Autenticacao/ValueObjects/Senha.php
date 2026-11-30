@@ -22,7 +22,7 @@ class Senha
 
     public static function deBd(string $hash): self
     {
-        $instance = new self('dummy'); // Bypass validation for DB loads
+        $instance = (new \ReflectionClass(self::class))->newInstanceWithoutConstructor();
         $instance->hash = $hash;
         return $instance;
     }

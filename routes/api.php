@@ -37,9 +37,8 @@ Route::group(['prefix' => 'v1'], function () {
     // Rotas de Autenticação (CRUD)
     Route::post('autenticacao/registrar', [\App\Http\Controllers\Autenticacao\ControladorAutenticacao::class, 'registrar']);
     Route::post('autenticacao/login', [\App\Http\Controllers\Autenticacao\ControladorAutenticacao::class, 'login']);
-    Route::get('autenticacao', [\App\Http\Controllers\Autenticacao\ControladorAutenticacao::class, 'listar']);
-    Route::get('autenticacao/{id}', [\App\Http\Controllers\Autenticacao\ControladorAutenticacao::class, 'obter']);
-    Route::get('autenticacao/usuario/{usuarioId}', [\App\Http\Controllers\Autenticacao\ControladorAutenticacao::class, 'obterPorUsuario']);
+    Route::post('autenticacao/renovar', [\App\Http\Controllers\Autenticacao\ControladorAutenticacao::class, 'renovar']);
+    Route::post('autenticacao/logout', [\App\Http\Controllers\Autenticacao\ControladorAutenticacao::class, 'logout']);
     Route::put('autenticacao/{id}/senha', [\App\Http\Controllers\Autenticacao\ControladorAutenticacao::class, 'alterarSenha']);
     Route::put('autenticacao/{id}/desativar', [\App\Http\Controllers\Autenticacao\ControladorAutenticacao::class, 'desativar']);
     Route::put('autenticacao/{id}/ativar', [\App\Http\Controllers\Autenticacao\ControladorAutenticacao::class, 'ativar']);
