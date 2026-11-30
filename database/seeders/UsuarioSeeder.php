@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Dominio\ObjetoDeValor\Uid;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -13,9 +13,9 @@ class UsuarioSeeder extends Seeder
      */
     public function run(): void
     {
-        DB::table('usuarios')->insert([
+        $registros = [
             [
-                'uid' => 'pf-001',
+                'uid' => (string) Uid::gerar(),
                 'tipo_pessoa' => 0,
                 'email' => 'ana.silva@example.com',
                 'senha' => bcrypt('senha123'),
@@ -31,7 +31,7 @@ class UsuarioSeeder extends Seeder
                 'updated_at' => now(),
             ],
             [
-                'uid' => 'pf-002',
+                'uid' => (string) Uid::gerar(),
                 'tipo_pessoa' => 0,
                 'email' => 'bruno.santos@example.com',
                 'senha' => bcrypt('senha123'),
@@ -46,6 +46,18 @@ class UsuarioSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
-        ]);
+        ];
+
+        foreach ($registros as $registro) {
+            $uidAtual = DB::table('usuarios')->where('email', $registro['email'])->value('uid');
+            if (is_string($uidAtual) && Uid::valido($uidAtual)) {
+                $registro['uid'] = $uidAtual;
+            }
+
+            DB::table('usuarios')->updateOrInsert(
+                ['email' => $registro['email']],
+                $registro
+            );
+        }
     }
 }

@@ -22,10 +22,18 @@ class AlunoDomainService
 
     public function atualizarAluno(Aluno $aluno): void
     {
-        // Validar regras de negócio antes de atualizar
         $this->validarEmailUnico($aluno);
-        
+
         $this->alunoRepositorio->atualizar($aluno);
+    }
+
+    public function resolver(string $referencia): ?Aluno
+    {
+        if (ctype_digit($referencia)) {
+            return $this->alunoRepositorio->buscarPorId((int) $referencia);
+        }
+
+        return $this->alunoRepositorio->buscarPorUid($referencia);
     }
 
     public function deletarAluno(int $id): void
@@ -60,15 +68,17 @@ class AlunoDomainService
 
     private function validarCpfUnico(Aluno $aluno): void
     {
-        $existente = $this->alunoRepositorio->buscarPorUid($aluno->getUid());
+        $existente = $this->alunoRepositorio->buscarPorCpf((string) $aluno->getCpf());
         if ($existente && $existente->getId() !== $aluno->getId()) {
-            throw new \DomainException("CPF já registrado no sistema.");
+            throw new \DomainException('CPF já registrado no sistema.');
         }
     }
 
     private function validarEmailUnico(Aluno $aluno): void
     {
-        // Esta validação será implementada quando houver método específico no repositório
-        // Por enquanto, o banco de dados garante a unicidade via constraint
+        $existente = $this->alunoRepositorio->buscarPorEmail((string) $aluno->getEmail());
+        if ($existente && $existente->getId() !== $aluno->getId()) {
+            throw new \DomainException('E-mail já registrado no sistema.');
+        }
     }
 }

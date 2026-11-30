@@ -21,7 +21,7 @@ class AlunoRepositoryImpl implements AlunoRepositorio
         $model->uid = $aluno->getUid();
         $model->nome_completo = $aluno->getNomeCompleto();
         $model->cpf = $aluno->getCpf()->__toString();
-        $model->data_nascimento = $aluno->getDataNascimento();
+        $model->data_nascimento = $this->data($aluno->getDataNascimento());
         $model->email = $aluno->getEmail()->__toString();
         $model->telefone = $aluno->getTelefone()->__toString();
         $model->cep = $aluno->getCep();
@@ -35,7 +35,7 @@ class AlunoRepositoryImpl implements AlunoRepositorio
         $model->faixa = $aluno->getFaixa()->getValor();
         $model->nivel = $aluno->getNivel()->getValor();
         $model->status = $aluno->getStatus()->getValor();
-        $model->data_inicio = $aluno->getDataInicio();
+        $model->data_inicio = $this->data($aluno->getDataInicio());
         $model->dia_vencimento = $aluno->getDiaVencimento();
         $model->notas_lesao = $aluno->getNotasLesao();
         $model->certificado_medico = $aluno->getCertificadoMedico();
@@ -63,6 +63,27 @@ class AlunoRepositoryImpl implements AlunoRepositorio
         return $this->mapperModelParaEntidade($model);
     }
 
+    public function buscarPorCpf(string $cpf): ?Aluno
+    {
+        $cpf = preg_replace('/\D/', '', $cpf) ?? '';
+        $model = AlunoModel::where('cpf', $cpf)->first();
+        if (!$model) {
+            return null;
+        }
+
+        return $this->mapperModelParaEntidade($model);
+    }
+
+    public function buscarPorEmail(string $email): ?Aluno
+    {
+        $model = AlunoModel::whereRaw('lower(email) = ?', [mb_strtolower(trim($email))])->first();
+        if (!$model) {
+            return null;
+        }
+
+        return $this->mapperModelParaEntidade($model);
+    }
+
     public function buscarTodos(int $page = 1, int $pageSize = 10, ?string $filtro = null): array
     {
         $query = AlunoModel::query();
@@ -85,7 +106,7 @@ class AlunoRepositoryImpl implements AlunoRepositorio
     {
         $model = AlunoModel::findOrFail($aluno->getId());
         $model->nome_completo = $aluno->getNomeCompleto();
-        $model->data_nascimento = $aluno->getDataNascimento();
+        $model->data_nascimento = $this->data($aluno->getDataNascimento());
         $model->email = $aluno->getEmail()->__toString();
         $model->telefone = $aluno->getTelefone()->__toString();
         $model->cep = $aluno->getCep();
@@ -143,12 +164,12 @@ class AlunoRepositoryImpl implements AlunoRepositorio
             uid: $model->uid,
             nomeCompleto: $model->nome_completo,
             cpf: $cpf,
-            dataNascimento: $model->data_nascimento,
+            dataNascimento: $this->data($model->data_nascimento),
             email: $email,
             telefone: $telefone,
             cep: $model->cep,
             rua: $model->rua,
-            numero: $model->numero,
+            numero: (string) $model->numero,
             cidade: $model->cidade,
             nomeEmergencia: $model->nome_emergencia,
             telefoneEmergencia: $telefoneEmergencia,
@@ -156,18 +177,36 @@ class AlunoRepositoryImpl implements AlunoRepositorio
             nomeTurma: $model->nome_turma,
             faixa: $faixa,
             nivel: $nivel,
-            dataInicio: $model->data_inicio,
-            diaVencimento: $model->dia_vencimento,
+            dataInicio: $this->data($model->data_inicio),
+            diaVencimento: (int) $model->dia_vencimento,
             notasLesao: $model->notas_lesao ?? '',
-            certificadoMedico: $model->certificado_medico ?? false
+            certificadoMedico: (bool) ($model->certificado_medico ?? false)
         );
 
-        $aluno->setId($model->id);
+        $criacao = $model->created_at instanceof \DateTimeInterface
+            ? \DateTime::createFromInterface($model->created_at)
+            : new \DateTime((string) ($model->created_at ?: 'now'));
+        $atualizacao = $model->updated_at instanceof \DateTimeInterface
+            ? \DateTime::createFromInterface($model->updated_at)
+            : ($model->updated_at ? new \DateTime((string) $model->updated_at) : null);
 
-        if ($model->data_ultimo_treinamento) {
-            $aluno->registrarTreinamento($model->data_ultimo_treinamento);
-        }
+        $aluno->reidratar(
+            id: (int) $model->id,
+            status: $status,
+            dataUltimoTreinamento: $model->data_ultimo_treinamento ? $this->data($model->data_ultimo_treinamento) : '',
+            dataCriacao: $criacao,
+            dataAtualizacao: $atualizacao,
+        );
 
         return $aluno;
+    }
+
+    private function data(mixed $valor): string
+    {
+        if ($valor instanceof \DateTimeInterface) {
+            return $valor->format('Y-m-d');
+        }
+
+        return substr((string) $valor, 0, 10);
     }
 }

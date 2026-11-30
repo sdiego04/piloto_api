@@ -30,9 +30,9 @@ class AlunoController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $page = $request->query('page', 1);
-            $pageSize = $request->query('pageSize', 10);
-            $filtro = $request->query('search', null);
+            $page = max(1, (int) $request->query('page', 1));
+            $pageSize = max(1, min(500, (int) $request->query('pageSize', 10)));
+            $filtro = $request->query('search');
 
             $resultado = $this->alunoApplicationService->listarAlunos($page, $pageSize, $filtro);
 
@@ -60,7 +60,7 @@ class AlunoController extends Controller
      * Buscar um aluno específico por ID
      * GET /api/v1/alunos/{id}
      */
-    public function show($id): JsonResponse
+    public function show(string $id): JsonResponse
     {
         try {
             $aluno = $this->alunoApplicationService->buscarAlunoPorId($id);
@@ -93,16 +93,17 @@ class AlunoController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
+            $this->normalizar($request);
             $validado = $request->validate([
                 'nomeCompleto' => 'required|string|max:255',
                 'cpf' => 'required|string|unique:alunos,cpf',
                 'dataNascimento' => 'required|date',
                 'email' => 'required|email|unique:alunos,email',
                 'telefone' => 'required|string',
-                'cep' => 'required|string',
-                'rua' => 'required|string',
-                'numero' => 'required|string',
-                'cidade' => 'required|string',
+                'cep' => 'nullable|string',
+                'rua' => 'nullable|string',
+                'numero' => 'nullable|string',
+                'cidade' => 'nullable|string',
                 'nomeEmergencia' => 'required|string',
                 'telefoneEmergencia' => 'required|string',
                 'plano' => 'required|in:mensal,trimestral,semestral',
@@ -120,10 +121,10 @@ class AlunoController extends Controller
                 dataNascimento: $validado['dataNascimento'],
                 email: $validado['email'],
                 telefone: $validado['telefone'],
-                cep: $validado['cep'],
-                rua: $validado['rua'],
-                numero: $validado['numero'],
-                cidade: $validado['cidade'],
+                cep: $validado['cep'] ?? '',
+                rua: $validado['rua'] ?? '',
+                numero: $validado['numero'] ?? '',
+                cidade: $validado['cidade'] ?? '',
                 nomeEmergencia: $validado['nomeEmergencia'],
                 telefoneEmergencia: $validado['telefoneEmergencia'],
                 plano: $validado['plano'],
@@ -148,6 +149,11 @@ class AlunoController extends Controller
                 'message' => 'Erro de validação',
                 'errors' => $th->errors()
             ], 422);
+        } catch (\DomainException $th) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $th->getMessage()
+            ], 422);
         } catch (\Throwable $th) {
             return response()->json([
                 'status' => 'error',
@@ -161,18 +167,28 @@ class AlunoController extends Controller
      * Atualizar um aluno existente
      * PUT /api/v1/alunos/{id}
      */
-    public function update($id, Request $request): JsonResponse
+    public function update(string $id, Request $request): JsonResponse
     {
         try {
+            $atual = $this->alunoApplicationService->buscarAlunoPorId($id);
+            if (!$atual) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Aluno não encontrado'
+                ], 404);
+            }
+
+            $this->normalizar($request);
+            $interno = \App\Models\Aluno::where('uid', $atual->id)->value('id') ?? $id;
             $validado = $request->validate([
                 'nomeCompleto' => 'required|string|max:255',
                 'dataNascimento' => 'required|date',
-                'email' => 'required|email|unique:alunos,email,' . $id,
+                'email' => 'required|email|unique:alunos,email,' . $interno,
                 'telefone' => 'required|string',
-                'cep' => 'required|string',
-                'rua' => 'required|string',
-                'numero' => 'required|string',
-                'cidade' => 'required|string',
+                'cep' => 'nullable|string',
+                'rua' => 'nullable|string',
+                'numero' => 'nullable|string',
+                'cidade' => 'nullable|string',
                 'nomeEmergencia' => 'required|string',
                 'telefoneEmergencia' => 'required|string',
                 'plano' => 'required|in:mensal,trimestral,semestral',
@@ -188,10 +204,10 @@ class AlunoController extends Controller
                 dataNascimento: $validado['dataNascimento'],
                 email: $validado['email'],
                 telefone: $validado['telefone'],
-                cep: $validado['cep'],
-                rua: $validado['rua'],
-                numero: $validado['numero'],
-                cidade: $validado['cidade'],
+                cep: $validado['cep'] ?? '',
+                rua: $validado['rua'] ?? '',
+                numero: $validado['numero'] ?? '',
+                cidade: $validado['cidade'] ?? '',
                 nomeEmergencia: $validado['nomeEmergencia'],
                 telefoneEmergencia: $validado['telefoneEmergencia'],
                 plano: $validado['plano'],
@@ -215,6 +231,11 @@ class AlunoController extends Controller
                 'message' => 'Erro de validação',
                 'errors' => $th->errors()
             ], 422);
+        } catch (\DomainException $th) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $th->getMessage()
+            ], 422);
         } catch (\Throwable $th) {
             return response()->json([
                 'status' => 'error',
@@ -228,7 +249,7 @@ class AlunoController extends Controller
      * Deletar um aluno
      * DELETE /api/v1/alunos/{id}
      */
-    public function destroy($id): JsonResponse
+    public function destroy(string $id): JsonResponse
     {
         try {
             $this->alunoApplicationService->deletarAluno($id);
@@ -255,7 +276,7 @@ class AlunoController extends Controller
      * Registrar um treinamento para um aluno
      * POST /api/v1/alunos/{id}/treinamento
      */
-    public function registrarTreinamento($id, Request $request): JsonResponse
+    public function registrarTreinamento(string $id, Request $request): JsonResponse
     {
         try {
             $validado = $request->validate([
@@ -282,5 +303,15 @@ class AlunoController extends Controller
                 'error' => $th->getMessage()
             ], 500);
         }
+    }
+
+    private function normalizar(Request $request): void
+    {
+        $request->merge([
+            'cpf' => preg_replace('/\D/', '', (string) $request->input('cpf', '')) ?? '',
+            'telefone' => preg_replace('/\D/', '', (string) $request->input('telefone', '')) ?? '',
+            'telefoneEmergencia' => preg_replace('/\D/', '', (string) $request->input('telefoneEmergencia', '')) ?? '',
+            'cep' => preg_replace('/\D/', '', (string) $request->input('cep', '')) ?? '',
+        ]);
     }
 }

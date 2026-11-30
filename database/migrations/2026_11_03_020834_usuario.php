@@ -1,5 +1,6 @@
 <?php
 
+use App\Dominio\ObjetoDeValor\Uid;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ return new class extends Migration
 
         DB::table('usuarios')->insert([
             [
-                'uid' => 'pf-001',
+                'uid' => (string) Uid::gerar(),
                 'tipo_pessoa' => 0,
                 'email' => 'ana.silva@example.com',
                 'senha' => bcrypt('senha123'),
@@ -47,7 +48,7 @@ return new class extends Migration
                 'updated_at' => now(),
             ],
             [
-                'uid' => 'pf-002',
+                'uid' => (string) Uid::gerar(),
                 'tipo_pessoa' => 0,
                 'email' => 'bruno.santos@example.com',
                 'senha' => bcrypt('senha123'),
@@ -63,7 +64,7 @@ return new class extends Migration
                 'updated_at' => now(),
             ],
             [
-                'uid' => 'pj-001',
+                'uid' => (string) Uid::gerar(),
                 'tipo_pessoa' => 1,
                 'email' => 'contato@acme.example',
                 'senha' => bcrypt('senha123'),
@@ -79,7 +80,7 @@ return new class extends Migration
                 'updated_at' => now(),
             ],
             [
-                'uid' => 'pj-002',
+                'uid' => (string) Uid::gerar(),
                 'tipo_pessoa' => 1,
                 'email' => 'contato@horizonte.example',
                 'senha' => bcrypt('senha123'),

@@ -2,7 +2,7 @@
 
 namespace App\Dominio\Aluno\DTOs;
 
-readonly class AlunoOutput
+readonly class AlunoOutput implements \JsonSerializable
 {
     public function __construct(
         public string $id,
@@ -30,4 +30,9 @@ readonly class AlunoOutput
         public ?string $dataCriacao = null,
         public ?string $dataAtualizacao = null
     ) {}
+
+    public function jsonSerialize(): array
+    {
+        return get_object_vars($this);
+    }
 }

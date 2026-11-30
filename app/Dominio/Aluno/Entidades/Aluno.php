@@ -313,4 +313,18 @@ class Aluno
         $this->status = StatusAluno::ativo();
         $this->dataAtualizacao = new \DateTime();
     }
+
+    public function reidratar(
+        int $id,
+        StatusAluno $status,
+        string $dataUltimoTreinamento,
+        \DateTime $dataCriacao,
+        ?\DateTime $dataAtualizacao
+    ): void {
+        $this->id = $id;
+        $this->status = $status;
+        $this->dataUltimoTreinamento = $dataUltimoTreinamento;
+        $this->dataCriacao = $dataCriacao;
+        $this->dataAtualizacao = $dataAtualizacao;
+    }
 }

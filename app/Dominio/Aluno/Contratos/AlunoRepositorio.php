@@ -12,6 +12,10 @@ interface AlunoRepositorio
 
     public function buscarPorUid(string $uid): ?Aluno;
 
+    public function buscarPorCpf(string $cpf): ?Aluno;
+
+    public function buscarPorEmail(string $email): ?Aluno;
+
     public function buscarTodos(int $page = 1, int $pageSize = 10, ?string $filtro = null): array;
 
     public function atualizar(Aluno $aluno): void;

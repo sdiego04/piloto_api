@@ -11,6 +11,7 @@ use App\Dominio\Aluno\Entidades\Faixa;
 use App\Dominio\Aluno\Entidades\Nivel;
 use App\Dominio\Aluno\Infraestrutura\AlunoMapper;
 use App\Dominio\ObjetoDeValor\Cpf;
+use App\Dominio\ObjetoDeValor\Uid;
 use App\Dominio\ObjetoDeValor\Email;
 use App\Dominio\ObjetoDeValor\Telefone;
 
@@ -35,7 +36,7 @@ class AlunoApplicationService
 
         // 2. Criar a Entidade Raiz do Agregado
         $aluno = Aluno::registrar(
-            uid: uniqid(),
+            uid: (string) Uid::gerar(),
             nomeCompleto: $dados->nomeCompleto,
             cpf: $cpf,
             dataNascimento: $dados->dataNascimento,
@@ -63,12 +64,9 @@ class AlunoApplicationService
         return AlunoMapper::toOutput($aluno);
     }
 
-    public function atualizarAluno(int $id, AtualizarAlunoInput $dados): AlunoOutput
+    public function atualizarAluno(string $id, AtualizarAlunoInput $dados): AlunoOutput
     {
-        $aluno = $this->alunoDomainService->buscarAlunoPorId($id);
-        if (!$aluno) {
-            throw new \DomainException("Aluno com ID {$id} não encontrado.");
-        }
+        $aluno = $this->resolver($id);
 
         $email = new Email($dados->email);
         $telefone = new Telefone($dados->telefone);
@@ -102,9 +100,9 @@ class AlunoApplicationService
         return AlunoMapper::toOutput($aluno);
     }
 
-    public function buscarAlunoPorId(int $id): ?AlunoOutput
+    public function buscarAlunoPorId(string $id): ?AlunoOutput
     {
-        $aluno = $this->alunoDomainService->buscarAlunoPorId($id);
+        $aluno = $this->alunoDomainService->resolver($id);
         if (!$aluno) {
             return null;
         }
@@ -124,17 +122,15 @@ class AlunoApplicationService
         ];
     }
 
-    public function deletarAluno(int $id): void
+    public function deletarAluno(string $id): void
     {
-        $this->alunoDomainService->deletarAluno($id);
+        $aluno = $this->resolver($id);
+        $this->alunoDomainService->deletarAluno((int) $aluno->getId());
     }
 
-    public function registrarTreinamento(int $id, string $data): AlunoOutput
+    public function registrarTreinamento(string $id, string $data): AlunoOutput
     {
-        $aluno = $this->alunoDomainService->buscarAlunoPorId($id);
-        if (!$aluno) {
-            throw new \DomainException("Aluno com ID {$id} não encontrado.");
-        }
+        $aluno = $this->resolver($id);
 
         $aluno->registrarTreinamento($data);
         $this->alunoDomainService->atualizarAluno($aluno);
@@ -150,5 +146,15 @@ class AlunoApplicationService
             'purple', 'brown', 'black' => Nivel::criar('advanced'),
             default => Nivel::criar('beginner'),
         };
+    }
+
+    private function resolver(string $id): Aluno
+    {
+        $aluno = $this->alunoDomainService->resolver($id);
+        if (!$aluno || $aluno->getId() === null) {
+            throw new \DomainException("Aluno com ID {$id} não encontrado.");
+        }
+
+        return $aluno;
     }
 }
