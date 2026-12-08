@@ -35,6 +35,7 @@ final class AlunoResource extends JsonResource
             'diaVencimento' => $this->diaVencimento,
             'notasLesao' => $this->notasLesao,
             'certificadoMedico' => $this->certificadoMedico,
+            'responsavel' => $this->responsavel?->dados(),
             'dataUltimoTreinamento' => $this->dataUltimoTreinamento ?? '',
         ];
     }

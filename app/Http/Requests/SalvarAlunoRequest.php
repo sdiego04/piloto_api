@@ -8,6 +8,7 @@ use App\Dominio\Aluno\DTOS\AlunoInput;
 use App\Dominio\Aluno\Entidades\Faixa;
 use App\Dominio\Aluno\Entidades\Plano;
 use App\Dominio\Aluno\ObjetoDeValor\Endereco;
+use App\Dominio\Aluno\ObjetoDeValor\Responsavel;
 use App\Dominio\ObjetoDeValor\Cpf;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -32,6 +33,18 @@ final class SalvarAlunoRequest extends FormRequest
         }
         if (is_string($this->input('email'))) {
             $dados['email'] = mb_strtolower(trim($this->input('email')));
+        }
+        $responsavel = $this->input('responsavel');
+        if (is_array($responsavel)) {
+            foreach (['cpf', 'telefone'] as $campo) {
+                if (isset($responsavel[$campo]) && is_string($responsavel[$campo])) {
+                    $responsavel[$campo] = preg_replace('/\D/', '', $responsavel[$campo]);
+                }
+            }
+            if (isset($responsavel['email']) && is_string($responsavel['email'])) {
+                $responsavel['email'] = mb_strtolower(trim($responsavel['email']));
+            }
+            $dados['responsavel'] = $responsavel;
         }
         $this->merge($dados);
     }
@@ -66,6 +79,13 @@ final class SalvarAlunoRequest extends FormRequest
             'diaVencimento' => ['required', 'integer', 'min:1', 'max:31'],
             'notasLesao' => ['nullable', 'string'],
             'certificadoMedico' => ['required', 'boolean'],
+            'responsavel' => ['nullable', 'array:nome,cpf,telefone,email,parentesco', 'required_array_keys:nome,cpf,telefone,email,parentesco'],
+            'responsavel.nome' => ['required_with:responsavel', 'string', 'max:255'],
+            'responsavel.cpf' => ['required_with:responsavel', 'string', 'max:11'],
+            'responsavel.telefone' => ['required_with:responsavel', 'string', 'regex:/^\d{10,11}$/'],
+            'responsavel.email' => ['required_with:responsavel', 'email', 'max:255'],
+            'responsavel.parentesco' => ['required_with:responsavel', 'string', 'max:255'],
+            'modeloContratoId' => ['nullable', 'string', 'max:36'],
         ];
     }
 
@@ -89,6 +109,14 @@ final class SalvarAlunoRequest extends FormRequest
             diaVencimento: (int) $dados['diaVencimento'],
             notasLesao: trim($dados['notasLesao'] ?? ''),
             certificadoMedico: (bool) $dados['certificadoMedico'],
+            responsavel: isset($dados['responsavel']) ? new Responsavel(
+                trim($dados['responsavel']['nome']),
+                $dados['responsavel']['cpf'],
+                $dados['responsavel']['telefone'],
+                $dados['responsavel']['email'],
+                trim($dados['responsavel']['parentesco']),
+            ) : null,
+            modeloContratoId: $dados['modeloContratoId'] ?? null,
         );
     }
 }

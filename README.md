@@ -28,6 +28,33 @@ No cadastro e na edição, `cep`, `rua`, `numero` e `cidade` são opcionais. Qua
 informado, o CEP deve ter oito dígitos, com ou sem hífen. O preenchimento é
 manual; não há consulta externa de CEP.
 
+### Responsáveis e contratos
+
+As migrations adicionam a permissão de administrador ao primeiro usuário (menor
+ID) de cada academia; os demais permanecem usuários comuns. O primeiro acesso
+de uma academia também cria seu administrador. A configuração simulada de
+permissões na interface não altera essa autorização real.
+
+Alunos menores de 18 anos exigem `responsavel` com `nome`, `cpf`, `telefone`,
+`email` e `parentesco`, além de `modeloContratoId`. Para maiores, o contrato é
+opcional. Dados existentes não são inventados pela migration: menores antigos
+precisam desses dados quando forem editados. Responsáveis já cadastrados são
+mantidos quando o aluno atinge a maioridade.
+
+`GET /api/v1/modelos-contrato` lista o rascunho padrão e os modelos da academia;
+`POST`, `PUT /{id}` e `DELETE /{id}` são exclusivos de administradores. O
+rascunho padrão pode ser copiado e editado como modelo da academia. Ele exige
+revisão jurídica e não representa um contrato juridicamente validado.
+
+O vínculo armazena cópias do conteúdo do modelo e dos dados do responsável;
+editar ou excluir o modelo não altera a cópia. O vínculo não pode ser
+substituído pela edição do aluno e não constitui assinatura eletrônica.
+`GET /api/v1/alunos/{id}/contrato` consulta a cópia na mesma academia. Caso a
+data de nascimento seja corrigida para menoridade e o contrato existente não
+tenha responsável, a edição é rejeitada; o fluxo de substituição ou aditivo de
+contratos ainda não está disponível. Ao excluir um aluno, seus dados de
+responsável e contrato também são excluídos.
+
 ### Histórico de graduações
 
 Execute `php artisan migrate` para criar o histórico e importar a faixa atual dos
@@ -51,13 +78,16 @@ de cadastro. Reverter a migration remove o histórico.
 
 Somente em ambiente `local` ou `testing`, configure `SEED_SENHA_EXEMPLO` no
 `.env` com uma senha de pelo menos oito caracteres e execute `php artisan db:seed`.
-O seed cria uma academia, um responsável, sua credencial e um aluno com endereço.
-Entre com `responsavel.seed@example.com` e a senha configurada. A senha é
+O seed cria uma academia, dez usuários com credenciais e 20 alunos com endereço.
+Entre com `responsavel.seed@example.com` ou `usuario01.seed@example.com` até
+`usuario09.seed@example.com`, usando a senha configurada. A senha é
 armazenada como hash e os tokens são gerados apenas ao fazer login.
 
-O nome `Academia Exemplo (Seed)` e os e-mails `responsavel.seed@example.com` e
-`aluno.seed@example.com` são reservados para esses dados. A reexecução preserva
-os registros e a senha existentes; mudar a variável não redefine a senha.
+O nome `Academia Exemplo (Seed)` e esses e-mails, além de `aluno.seed@example.com`
+e `aluno01.seed@example.com` até `aluno19.seed@example.com`, são reservados para
+esses dados. A reexecução preserva os registros e as senhas
+existentes; mudar a variável não redefine senhas. Se houver credenciais a criar,
+a senha configurada deve corresponder às credenciais existentes.
 Não execute o seed com dados de produção.
 
 ## About Laravel

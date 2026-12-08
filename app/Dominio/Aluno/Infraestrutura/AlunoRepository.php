@@ -10,9 +10,11 @@ use App\Dominio\Aluno\Entidades\Faixa;
 use App\Dominio\Aluno\Entidades\Plano;
 use App\Dominio\Aluno\Exceptions\AlunoDuplicado;
 use App\Dominio\Aluno\ObjetoDeValor\Endereco;
+use App\Dominio\Aluno\ObjetoDeValor\Responsavel;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use stdClass;
 
 final class AlunoRepository implements AlunoRepositorio
 {
@@ -20,7 +22,7 @@ final class AlunoRepository implements AlunoRepositorio
     {
         $model = AlunoModel::query()->where('academia_id', $academiaId)->where('uid', $id)->first();
 
-        return $model === null ? null : $this->entidade($model);
+        return $model === null ? null : $this->entidade($model, $this->responsavel($model));
     }
 
     public function listar(int $academiaId, int $pagina, int $porPagina): array
@@ -28,9 +30,10 @@ final class AlunoRepository implements AlunoRepositorio
         $query = AlunoModel::query()->where('academia_id', $academiaId);
         $total = $query->count();
         $models = $query->orderBy('id')->forPage($pagina, $porPagina)->get();
+        $responsaveis = DB::table('responsaveis_alunos')->whereIn('aluno_id', $models->modelKeys())->get()->keyBy('aluno_id');
 
         return [
-            'items' => $models->map(fn (AlunoModel $model): Aluno => $this->entidade($model))->all(),
+            'items' => $models->map(fn (AlunoModel $model): Aluno => $this->entidade($model, $responsaveis->get($model->id)))->all(),
             'total' => $total,
         ];
     }
@@ -112,7 +115,14 @@ final class AlunoRepository implements AlunoRepositorio
                 ]);
             }
 
-            return $this->entidade($model);
+            if ($aluno->responsavel !== null) {
+                DB::table('responsaveis_alunos')->updateOrInsert(
+                    ['aluno_id' => $model->id],
+                    [...$aluno->responsavel->dados(), 'updated_at' => now()],
+                );
+            }
+
+            return $this->entidade($model, $this->responsavel($model));
         });
     }
 
@@ -121,7 +131,12 @@ final class AlunoRepository implements AlunoRepositorio
         return AlunoModel::query()->where('academia_id', $academiaId)->where('uid', $id)->delete() > 0;
     }
 
-    private function entidade(AlunoModel $model): Aluno
+    private function responsavel(AlunoModel $model): ?stdClass
+    {
+        return DB::table('responsaveis_alunos')->where('aluno_id', $model->id)->first();
+    }
+
+    private function entidade(AlunoModel $model, ?stdClass $responsavel): Aluno
     {
         return new Aluno(
             id: $model->uid,
@@ -143,6 +158,9 @@ final class AlunoRepository implements AlunoRepositorio
             certificadoMedico: $model->certificado_medico,
             status: $model->status,
             dataUltimoTreinamento: $model->data_ultimo_treinamento,
+            responsavel: $responsavel === null ? null : new Responsavel(
+                $responsavel->nome, $responsavel->cpf, $responsavel->telefone, $responsavel->email, $responsavel->parentesco,
+            ),
         );
     }
 }

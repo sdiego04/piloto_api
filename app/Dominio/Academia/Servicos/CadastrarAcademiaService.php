@@ -31,6 +31,7 @@ final readonly class CadastrarAcademiaService
                 $input->email,
                 $input->tipoPessoa,
                 $input->documento,
+                administrador: true,
             );
             $this->autenticacao->criarCredencial($usuario->id, $input->senha);
 

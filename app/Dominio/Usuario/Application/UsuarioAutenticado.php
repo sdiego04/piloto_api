@@ -11,5 +11,6 @@ final readonly class UsuarioAutenticado
         public ?int $academiaId,
         public string $email,
         public string $nome,
+        public bool $administrador = false,
     ) {}
 }

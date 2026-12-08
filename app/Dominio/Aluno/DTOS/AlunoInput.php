@@ -7,6 +7,7 @@ namespace App\Dominio\Aluno\DTOS;
 use App\Dominio\Aluno\Entidades\Faixa;
 use App\Dominio\Aluno\Entidades\Plano;
 use App\Dominio\Aluno\ObjetoDeValor\Endereco;
+use App\Dominio\Aluno\ObjetoDeValor\Responsavel;
 
 final readonly class AlunoInput
 {
@@ -26,5 +27,7 @@ final readonly class AlunoInput
         public int $diaVencimento,
         public string $notasLesao,
         public bool $certificadoMedico,
+        public ?Responsavel $responsavel = null,
+        public ?string $modeloContratoId = null,
     ) {}
 }

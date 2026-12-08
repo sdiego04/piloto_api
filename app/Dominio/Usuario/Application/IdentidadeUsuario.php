@@ -10,5 +10,5 @@ interface IdentidadeUsuario
 
     public function buscarPorId(int $id): ?UsuarioAutenticado;
 
-    public function criar(int $academiaId, string $nome, string $email, string $tipoPessoa, string $documento): UsuarioAutenticado;
+    public function criar(int $academiaId, string $nome, string $email, string $tipoPessoa, string $documento, bool $administrador = false): UsuarioAutenticado;
 }

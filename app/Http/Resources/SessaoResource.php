@@ -25,6 +25,7 @@ final class SessaoResource extends JsonResource
             'usuarioId' => $this->usuario->id,
             'email' => $this->usuario->email,
             'nome' => $this->usuario->nome,
+            'administrador' => $this->usuario->administrador,
         ];
     }
 }

@@ -26,11 +26,12 @@ final class IdentidadeUsuarioDB implements IdentidadeUsuario
         return $usuario === null ? null : $this->mapear($usuario);
     }
 
-    public function criar(int $academiaId, string $nome, string $email, string $tipoPessoa, string $documento): UsuarioAutenticado
+    public function criar(int $academiaId, string $nome, string $email, string $tipoPessoa, string $documento, bool $administrador = false): UsuarioAutenticado
     {
         $id = DB::table('usuarios')->insertGetId([
             'uid' => (string) Str::uuid(),
             'academia_id' => $academiaId,
+            'administrador' => $administrador,
             'nome' => $nome,
             'email' => $email,
             'tipo_pessoa' => $tipoPessoa === 'fisica' ? 0 : 1,
@@ -40,7 +41,7 @@ final class IdentidadeUsuarioDB implements IdentidadeUsuario
             'updated_at' => now(),
         ]);
 
-        return new UsuarioAutenticado((int) $id, $academiaId, $email, $nome);
+        return new UsuarioAutenticado((int) $id, $academiaId, $email, $nome, $administrador);
     }
 
     private function mapear(stdClass $usuario): UsuarioAutenticado
@@ -50,6 +51,7 @@ final class IdentidadeUsuarioDB implements IdentidadeUsuario
             $usuario->academia_id === null ? null : (int) $usuario->academia_id,
             $usuario->email,
             $usuario->nome ?? $usuario->nome_fantasia ?? $usuario->email,
+            (bool) $usuario->administrador,
         );
     }
 }

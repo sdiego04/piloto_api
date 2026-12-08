@@ -15,6 +15,109 @@ final class CadastroAlunoTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_menor_exige_responsavel_e_contrato_e_preserva_copia(): void
+    {
+        $token = $this->cadastrarConta('contrato@example.com');
+        $modelo = $this->withToken($token)->postJson('/api/v1/modelos-contrato', [
+            'nome' => 'Matrícula', 'conteudo' => 'Texto original',
+        ])->assertCreated()->json('data.id');
+        $dados = $this->aluno();
+        $dados['dataNascimento'] = now()->subYears(18)->addDay()->toDateString();
+        $this->withToken($token)->postJson('/api/v1/alunos', $dados)->assertUnprocessable();
+        $dados['responsavel'] = [
+            'nome' => 'Responsável Exemplo', 'cpf' => '529.982.247-25',
+            'telefone' => '(11) 99999-1234', 'email' => 'pais@example.com', 'parentesco' => 'Mãe',
+        ];
+        $this->withToken($token)->postJson('/api/v1/alunos', $dados)->assertUnprocessable();
+        $dados['modeloContratoId'] = $modelo;
+        $id = $this->withToken($token)->postJson('/api/v1/alunos', $dados)->assertCreated()
+            ->assertJsonPath('data.responsavel.cpf', '52998224725')->json('data.id');
+        $this->withToken($token)->putJson("/api/v1/modelos-contrato/{$modelo}", [
+            'nome' => 'Novo nome', 'conteudo' => 'Texto novo',
+        ])->assertOk();
+        $this->withToken($token)->getJson("/api/v1/alunos/{$id}/contrato")->assertOk()
+            ->assertJsonPath('data.conteudo', 'Texto original')
+            ->assertJsonPath('data.responsavel.nome', 'Responsável Exemplo');
+        unset($dados['modeloContratoId']);
+        $dados['responsavel']['nome'] = 'Outro responsável';
+        $this->withToken($token)->putJson("/api/v1/alunos/{$id}", $dados)->assertOk()
+            ->assertJsonPath('data.responsavel.nome', 'Outro responsável');
+        $this->withToken($token)->getJson("/api/v1/alunos/{$id}/contrato")->assertOk()
+            ->assertJsonPath('data.responsavel.nome', 'Responsável Exemplo');
+    }
+
+    public function test_contratos_respeitam_permissoes_isolamento_e_rollback(): void
+    {
+        $admin = $this->cadastrarConta('admin-contrato@example.com');
+        $outro = $this->cadastrarConta('outra-academia@example.com');
+        $modelo = $this->withToken($outro)->postJson('/api/v1/modelos-contrato', [
+            'nome' => 'Privado', 'conteudo' => 'Texto privado',
+        ])->assertCreated()->json('data.id');
+        $academiaId = DB::table('usuarios')->where('email', 'admin-contrato@example.com')->value('academia_id');
+        $usuario = app(IdentidadeUsuario::class)->criar((int) $academiaId, 'Usuário', 'comum@example.com', 'fisica', '52998224725');
+        app(AutenticacaoService::class)->criarCredencial($usuario->id, 'senha-segura');
+        $comum = $this->postJson('/api/v1/autenticacao/login', ['email' => 'comum@example.com', 'senha' => 'senha-segura'])
+            ->assertOk()->assertJsonPath('dados.administrador', false)->json('dados.access_token');
+        $this->withToken($comum)->getJson('/api/v1/modelos-contrato')->assertOk()->assertJsonCount(1, 'data');
+        $this->withToken($comum)->postJson('/api/v1/modelos-contrato', ['nome' => 'Teste', 'conteudo' => 'Teste'])->assertForbidden();
+        $this->withToken($admin)->putJson("/api/v1/modelos-contrato/{$modelo}", ['nome' => 'Teste', 'conteudo' => 'Teste'])->assertNotFound();
+        $dados = $this->aluno();
+        $dados['modeloContratoId'] = $modelo;
+        $this->withToken($admin)->postJson('/api/v1/alunos', $dados)->assertUnprocessable();
+        self::assertSame(0, DB::table('alunos')->count());
+    }
+
+    public function test_limite_de_18_anos_e_cpf_do_responsavel(): void
+    {
+        $token = $this->cadastrarConta('idade@example.com');
+        $dados = $this->aluno();
+        $dados['dataNascimento'] = now()->subYears(18)->toDateString();
+        $this->withToken($token)->postJson('/api/v1/alunos', $dados)->assertCreated();
+        $dados['cpf'] = '90000000175';
+        $dados['email'] = 'menor@example.com';
+        $dados['dataNascimento'] = now()->subYears(18)->addDay()->toDateString();
+        $dados['modeloContratoId'] = 'padrao';
+        $dados['responsavel'] = [
+            'nome' => 'Responsável', 'cpf' => '11111111111', 'telefone' => '11999991234',
+            'email' => 'pais@example.com', 'parentesco' => 'Pai',
+        ];
+        $this->withToken($token)->postJson('/api/v1/alunos', $dados)->assertUnprocessable();
+    }
+
+    public function test_migracao_define_apenas_primeiro_usuario_de_cada_academia_como_administrador(): void
+    {
+        $this->cadastrarConta('primeira-academia@example.com');
+        $this->cadastrarConta('segunda-academia@example.com');
+        $academiaId = DB::table('usuarios')->where('email', 'primeira-academia@example.com')->value('academia_id');
+        $comum = app(IdentidadeUsuario::class)->criar((int) $academiaId, 'Usuário', 'comum-migracao@example.com', 'fisica', '52998224725');
+        $migration = require database_path('migrations/2026_12_08_000005_adicionar_administrador_a_usuarios.php');
+        $migration->down();
+        $migration->up();
+        self::assertTrue((bool) DB::table('usuarios')->where('email', 'primeira-academia@example.com')->value('administrador'));
+        self::assertTrue((bool) DB::table('usuarios')->where('email', 'segunda-academia@example.com')->value('administrador'));
+        self::assertFalse((bool) DB::table('usuarios')->where('id', $comum->id)->value('administrador'));
+    }
+
+    public function test_contrato_de_adulto_sem_responsavel_nao_e_convertido_silenciosamente(): void
+    {
+        $token = $this->cadastrarConta('idade-contrato@example.com');
+        $dados = $this->aluno();
+        $dados['responsavel'] = [];
+        $this->withToken($token)->postJson('/api/v1/alunos', $dados)->assertUnprocessable();
+        unset($dados['responsavel']);
+        $dados['modeloContratoId'] = 'padrao';
+        $id = $this->withToken($token)->postJson('/api/v1/alunos', $dados)->assertCreated()->json('data.id');
+        unset($dados['modeloContratoId']);
+        $dados['dataNascimento'] = now()->subYears(10)->toDateString();
+        $dados['responsavel'] = [
+            'nome' => 'Responsável', 'cpf' => '52998224725', 'telefone' => '11999991234',
+            'email' => 'pais@example.com', 'parentesco' => 'Pai',
+        ];
+        $this->withToken($token)->putJson("/api/v1/alunos/{$id}", $dados)->assertUnprocessable();
+        $this->withToken($token)->getJson("/api/v1/alunos/{$id}")->assertOk()
+            ->assertJsonPath('data.dataNascimento', '2000-01-01')->assertJsonPath('data.responsavel', null);
+    }
+
     public function test_cadastra_atualiza_e_recupera_endereco(): void
     {
         $token = $this->cadastrarConta('responsavel@example.com');

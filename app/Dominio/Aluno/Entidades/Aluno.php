@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Dominio\Aluno\Entidades;
 
 use App\Dominio\Aluno\ObjetoDeValor\Endereco;
+use App\Dominio\Aluno\ObjetoDeValor\Responsavel;
 
 final readonly class Aluno
 {
@@ -28,5 +29,6 @@ final readonly class Aluno
         public bool $certificadoMedico,
         public string $status = 'active',
         public ?string $dataUltimoTreinamento = null,
+        public ?Responsavel $responsavel = null,
     ) {}
 }

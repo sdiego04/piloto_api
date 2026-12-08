@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use App\Dominio\Aluno\Exceptions\AlunoDuplicado;
+use App\Dominio\Aluno\Exceptions\CadastroInvalido;
 use App\Dominio\Aluno\Exceptions\FaixaAlteradaForaDaGraduacao;
 use App\Dominio\Aluno\Exceptions\GraduacaoInvalida;
+use App\Dominio\Contrato\Exceptions\ContratoInvalido;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -31,6 +33,9 @@ return Application::configure(basePath: dirname(__DIR__))
             return response()->json(['message' => $erro->getMessage(), 'errors' => ['faixa' => [$erro->getMessage()]]], 422);
         });
         $exceptions->render(function (GraduacaoInvalida $erro): JsonResponse {
+            return response()->json(['message' => $erro->getMessage()], 422);
+        });
+        $exceptions->render(function (CadastroInvalido|ContratoInvalido $erro): JsonResponse {
             return response()->json(['message' => $erro->getMessage()], 422);
         });
     })->create();
