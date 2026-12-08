@@ -7,6 +7,27 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Cadastro de alunos
+
+Execute `php artisan migrate` para criar as tabelas de academias, autenticações e alunos.
+As migrations não migram dados de tabelas legadas com esses nomes; caso existam,
+revise o esquema e os dados antes de aplicá-las.
+
+O primeiro acesso em `POST /api/v1/autenticacao/registrar` cria a academia e seu
+primeiro usuário. O corpo recebe `nomeAcademia`, `nomeUsuario`, `email`,
+`tipoPessoa` (`fisica` ou `juridica`), `documento` e `senha`. A resposta contém
+uma sessão em `dados`; também é possível entrar por
+`POST /api/v1/autenticacao/login` com `email` e `senha`.
+
+As rotas `GET`/`POST /api/v1/alunos` e `GET`/`PUT`/`DELETE /api/v1/alunos/{id}`
+exigem `Authorization: Bearer <access_token>`. Todos os alunos são isolados pela
+academia do usuário autenticado. O vínculo de outros usuários deve ser
+administrado separadamente; não há fluxo de convite nesta implementação.
+
+No cadastro e na edição, `cep`, `rua`, `numero` e `cidade` são opcionais. Quando
+informado, o CEP deve ter oito dígitos, com ou sem hífen. O preenchimento é
+manual; não há consulta externa de CEP.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

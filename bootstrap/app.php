@@ -1,8 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
+use App\Dominio\Aluno\Exceptions\AlunoDuplicado;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\JsonResponse;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -15,5 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->render(function (AlunoDuplicado $erro): JsonResponse {
+            return response()->json([
+                'message' => $erro->getMessage(),
+                'errors' => $erro->erros,
+            ], 422);
+        });
     })->create();

@@ -10,7 +10,7 @@ Você é um Engenheiro de Software Sênior especialista em arquitetura modular, 
 ## Diretrizes de Backend (Laravel Modular + DDD)
 - **Padrões e Tipagem:** Use `declare(strict_types=1);` em todos os arquivos, tipagem estrita em propriedades, parâmetros e retornos. Utilize `readonly` classes, constructor property promotion e PHP Enums.
 - **Estrutura Modular (Bounded Contexts):**
-  - Cada domínio reside em seu próprio módulo isolado (ex: `src/Modules/{Modulo}/` ou `app/Modules/{Modulo}/`), dividido nas camadas:
+  - Cada domínio reside em seu próprio módulo isolado (ex: `src/Domínio/{Modulo}/` ou `app/Modules/{Modulo}/`), dividido nas camadas:
     - `Domain/`: Entidades puras, Value Objects imutáveis, Domain Events, Exceptions de domínio e Interfaces de Repositório. *Nenhuma classe aqui pode estender `Eloquent\Model`.*
     - `Application/`: Use Cases / Actions (ex: `CreateOrderAction`), DTOs (`readonly` classes) e Listeners de aplicação.
     - `Infrastructure/`: Eloquent Models (apenas mapeadores de persistência), implementações concretas dos Repositories, Migrations e integrações externas.
