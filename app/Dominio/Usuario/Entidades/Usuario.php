@@ -101,9 +101,4 @@ class Usuario
     {
         return $this->status;
     }
-
-    public function getSenha(): string
-    {
-        return $this->senha;
-    }
 }

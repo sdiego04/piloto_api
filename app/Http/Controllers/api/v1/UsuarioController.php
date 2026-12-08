@@ -35,8 +35,7 @@ class UsuarioController extends Controller
             return response()->json(['error' => $th->getMessage()], 500);
         }
     }
-    
-    
+   
     public function store(Request $request)
     {
 

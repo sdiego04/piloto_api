@@ -3,7 +3,6 @@
 namespace App\Dominio\Usuario\Servicos;
 
 use App\Dominio\ObjetoDeValor\Cnpj;
-use App\Dominio\ObjetoDeValor\Uid;
 use App\Dominio\ObjetoDeValor\PessoaFisica;
 use App\Dominio\ObjetoDeValor\Cpf;
 use App\Dominio\ObjetoDeValor\PessoaJuridica;
@@ -39,7 +38,7 @@ class UsuarioApplicationService
 
         // 2. Cria a Entidade Raiz do Agregado via Factory
         $usuario = Usuario::criarPessoaFisica(
-            code: (string) Uid::gerar(),
+            code: uniqid(), // Ou um gerador de UUID real
             email: $dados->email,
             dadosPF: $dadosPF
         );
@@ -58,7 +57,7 @@ class UsuarioApplicationService
         );
 
         $usuario = Usuario::criarPessoaJuridica(
-            code: (string) Uid::gerar(),
+            code: uniqid(),
             email: $dados->email,
             dadosPJ: $dadosPJ
         );
