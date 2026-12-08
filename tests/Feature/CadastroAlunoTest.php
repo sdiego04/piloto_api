@@ -8,6 +8,7 @@ use App\Dominio\Autenticacao\Servicos\AutenticacaoService;
 use App\Dominio\Usuario\Application\IdentidadeUsuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 final class CadastroAlunoTest extends TestCase
@@ -31,10 +32,9 @@ final class CadastroAlunoTest extends TestCase
         $dados['rua'] = 'Rua Nova';
         $dados['numero'] = '42';
         $dados['cidade'] = 'Campinas';
-        $dados['faixa'] = 'purple';
         $this->withToken($token)->putJson("/api/v1/alunos/{$id}", $dados)
             ->assertOk()->assertJsonPath('data.cep', '')->assertJsonPath('data.rua', 'Rua Nova')
-            ->assertJsonPath('data.nivel', 'intermediate');
+            ->assertJsonPath('data.nivel', 'beginner');
 
         $this->withToken($token)->getJson("/api/v1/alunos/{$id}")
             ->assertOk()->assertJsonPath('data.numero', '42')->assertJsonPath('data.cidade', 'Campinas');
@@ -145,6 +145,63 @@ final class CadastroAlunoTest extends TestCase
             'refresh_token' => $refreshExpirado,
         ])->assertOk();
         $this->postJson('/api/v1/autenticacao/renovar', ['refresh_token' => $refreshExpirado])->assertUnauthorized();
+    }
+
+    public function test_historico_preserva_ordem_e_faixa_atual_em_registros_retroativos(): void
+    {
+        $token = $this->cadastrarConta('graduacao@example.com');
+        $aluno = $this->aluno();
+        $id = $this->withToken($token)->postJson('/api/v1/alunos', $aluno)->assertCreated()->json('data.id');
+        $url = "/api/v1/alunos/{$id}/graduacoes";
+
+        $this->withToken($token)->getJson($url)->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.data', null)
+            ->assertJsonPath('data.0.origem', 'cadastro');
+        $this->withToken($token)->postJson($url, ['faixa' => 'blue', 'grau' => 1, 'data' => '2024-01-01'])
+            ->assertCreated()->assertJsonPath('data.grau', 1);
+        $this->withToken($token)->postJson($url, ['faixa' => 'yellow', 'grau' => null, 'data' => '2023-01-01'])
+            ->assertCreated();
+        $this->withToken($token)->getJson("/api/v1/alunos/{$id}")
+            ->assertOk()->assertJsonPath('data.faixa', 'blue')->assertJsonPath('data.nivel', 'intermediate');
+        $this->withToken($token)->postJson($url, ['faixa' => 'purple', 'grau' => 2, 'data' => '2024-01-01'])
+            ->assertCreated();
+        $this->withToken($token)->getJson($url)->assertOk()->assertJsonCount(4, 'data')
+            ->assertJsonPath('data.0.faixa', 'purple')->assertJsonPath('data.1.faixa', 'blue')
+            ->assertJsonPath('data.2.faixa', 'yellow')->assertJsonPath('data.3.data', null);
+        $this->withToken($token)->getJson("/api/v1/alunos/{$id}")->assertOk()
+            ->assertJsonPath('data.faixa', 'purple')->assertJsonPath('data.nivel', 'intermediate');
+
+        $aluno['faixa'] = 'black';
+        $this->withToken($token)->putJson("/api/v1/alunos/{$id}", $aluno)
+            ->assertUnprocessable()->assertJsonValidationErrors('faixa');
+        $this->withToken($token)->postJson($url, ['faixa' => 'black', 'grau' => -1, 'data' => now()->addDay()->toDateString()])
+            ->assertUnprocessable()->assertJsonValidationErrors(['grau', 'data']);
+    }
+
+    public function test_historico_exige_autenticacao_e_respeita_academia(): void
+    {
+        $primeiro = $this->cadastrarConta('dono-graduacao@example.com');
+        $outro = $this->cadastrarConta('outra-graduacao@example.com');
+        $id = $this->withToken($primeiro)->postJson('/api/v1/alunos', $this->aluno())->assertCreated()->json('data.id');
+        $url = "/api/v1/alunos/{$id}/graduacoes";
+
+        $this->withoutHeader('Authorization')->getJson($url)->assertUnauthorized();
+        $this->withToken($outro)->getJson($url)->assertNotFound();
+        $this->withToken($outro)->postJson($url, ['faixa' => 'blue', 'data' => '2024-01-01'])->assertNotFound();
+        $this->withToken($primeiro)->getJson($url)->assertJsonCount(1, 'data');
+    }
+
+    public function test_migracao_preserva_faixa_existente_sem_inventar_data(): void
+    {
+        $token = $this->cadastrarConta('migracao@example.com');
+        $id = $this->withToken($token)->postJson('/api/v1/alunos', $this->aluno())->assertCreated()->json('data.id');
+        Schema::drop('graduacoes');
+        $migracao = require database_path('migrations/2026_12_08_000004_create_graduacoes_table.php');
+        $migracao->up();
+
+        $this->withToken($token)->getJson("/api/v1/alunos/{$id}/graduacoes")->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.faixa', 'white')
+            ->assertJsonPath('data.0.data', null)->assertJsonPath('data.0.origem', 'migracao');
     }
 
     private function cadastrarConta(string $email): string

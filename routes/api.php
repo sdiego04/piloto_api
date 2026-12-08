@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\api\v1\AlunoController;
+use App\Http\Controllers\api\v1\GraduacaoController;
 use App\Http\Controllers\api\v1\UsuarioController;
 use App\Http\Controllers\Autenticacao\ControladorAutenticacao;
 use App\Http\Middleware\AutenticarUsuario;
@@ -29,6 +30,8 @@ Route::group(['prefix' => 'v1'], function () {
             ->middleware(AutorizarUsuarioDaAcademia::class);
         Route::get('alunos', [AlunoController::class, 'index']);
         Route::post('alunos', [AlunoController::class, 'store']);
+        Route::get('alunos/{id}/graduacoes', [GraduacaoController::class, 'index']);
+        Route::post('alunos/{id}/graduacoes', [GraduacaoController::class, 'store']);
         Route::get('alunos/{id}', [AlunoController::class, 'show']);
         Route::put('alunos/{id}', [AlunoController::class, 'update']);
         Route::delete('alunos/{id}', [AlunoController::class, 'destroy']);

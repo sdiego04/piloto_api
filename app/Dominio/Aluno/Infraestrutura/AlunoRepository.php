@@ -11,6 +11,7 @@ use App\Dominio\Aluno\Entidades\Plano;
 use App\Dominio\Aluno\Exceptions\AlunoDuplicado;
 use App\Dominio\Aluno\ObjetoDeValor\Endereco;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final class AlunoRepository implements AlunoRepositorio
@@ -54,49 +55,65 @@ final class AlunoRepository implements AlunoRepositorio
 
     public function salvar(Aluno $aluno): Aluno
     {
-        $model = $aluno->id === null
-            ? new AlunoModel(['uid' => (string) Str::uuid(), 'academia_id' => $aluno->academiaId])
-            : AlunoModel::query()->where('academia_id', $aluno->academiaId)->where('uid', $aluno->id)->firstOrFail();
+        return DB::transaction(function () use ($aluno): Aluno {
+            $model = $aluno->id === null
+                ? new AlunoModel(['uid' => (string) Str::uuid(), 'academia_id' => $aluno->academiaId])
+                : AlunoModel::query()->where('academia_id', $aluno->academiaId)->where('uid', $aluno->id)->firstOrFail();
 
-        $model->fill([
-            'nome_completo' => $aluno->nomeCompleto,
-            'cpf' => $aluno->cpf,
-            'data_nascimento' => $aluno->dataNascimento,
-            'email' => $aluno->email,
-            'telefone' => $aluno->telefone,
-            'cep' => $aluno->endereco->cep,
-            'rua' => $aluno->endereco->rua,
-            'numero' => $aluno->endereco->numero,
-            'cidade' => $aluno->endereco->cidade,
-            'nome_emergencia' => $aluno->nomeEmergencia,
-            'telefone_emergencia' => $aluno->telefoneEmergencia,
-            'plano' => $aluno->plano->value,
-            'nome_turma' => $aluno->nomeTurma,
-            'faixa' => $aluno->faixa->value,
-            'nivel' => $aluno->faixa->nivel(),
-            'status' => $aluno->status,
-            'data_inicio' => $aluno->dataInicio,
-            'dia_vencimento' => $aluno->diaVencimento,
-            'notas_lesao' => $aluno->notasLesao,
-            'certificado_medico' => $aluno->certificadoMedico,
-            'data_ultimo_treinamento' => $aluno->dataUltimoTreinamento,
-        ]);
-        try {
-            $model->save();
-        } catch (QueryException $erro) {
-            if (! in_array((string) $erro->getCode(), ['23000', '23505'], true)) {
+            $model->fill([
+                'nome_completo' => $aluno->nomeCompleto,
+                'cpf' => $aluno->cpf,
+                'data_nascimento' => $aluno->dataNascimento,
+                'email' => $aluno->email,
+                'telefone' => $aluno->telefone,
+                'cep' => $aluno->endereco->cep,
+                'rua' => $aluno->endereco->rua,
+                'numero' => $aluno->endereco->numero,
+                'cidade' => $aluno->endereco->cidade,
+                'nome_emergencia' => $aluno->nomeEmergencia,
+                'telefone_emergencia' => $aluno->telefoneEmergencia,
+                'plano' => $aluno->plano->value,
+                'nome_turma' => $aluno->nomeTurma,
+                'status' => $aluno->status,
+                'data_inicio' => $aluno->dataInicio,
+                'dia_vencimento' => $aluno->diaVencimento,
+                'notas_lesao' => $aluno->notasLesao,
+                'certificado_medico' => $aluno->certificadoMedico,
+                'data_ultimo_treinamento' => $aluno->dataUltimoTreinamento,
+            ]);
+            if ($aluno->id === null) {
+                $model->fill(['faixa' => $aluno->faixa->value, 'nivel' => $aluno->faixa->nivel()]);
+            }
+            try {
+                $model->save();
+            } catch (QueryException $erro) {
+                if (! in_array((string) $erro->getCode(), ['23000', '23505'], true)) {
+                    throw $erro;
+                }
+
+                $duplicidades = $this->duplicidades($aluno->academiaId, $aluno->cpf, $aluno->email, $aluno->id);
+                if ($duplicidades !== []) {
+                    throw new AlunoDuplicado($duplicidades);
+                }
+
                 throw $erro;
             }
 
-            $duplicidades = $this->duplicidades($aluno->academiaId, $aluno->cpf, $aluno->email, $aluno->id);
-            if ($duplicidades !== []) {
-                throw new AlunoDuplicado($duplicidades);
+            if ($aluno->id === null) {
+                DB::table('graduacoes')->insert([
+                    'uid' => (string) Str::uuid(),
+                    'aluno_id' => $model->id,
+                    'faixa' => $aluno->faixa->value,
+                    'grau' => null,
+                    'data_graduacao' => null,
+                    'origem' => 'cadastro',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
             }
 
-            throw $erro;
-        }
-
-        return $this->entidade($model);
+            return $this->entidade($model);
+        });
     }
 
     public function excluir(int $academiaId, string $id): bool

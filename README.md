@@ -28,6 +28,38 @@ No cadastro e na edição, `cep`, `rua`, `numero` e `cidade` são opcionais. Qua
 informado, o CEP deve ter oito dígitos, com ou sem hífen. O preenchimento é
 manual; não há consulta externa de CEP.
 
+### Histórico de graduações
+
+Execute `php artisan migrate` para criar o histórico e importar a faixa atual dos
+alunos existentes. A data e o grau dessa graduação inicial são desconhecidos.
+O cadastro de novos alunos também cria um registro inicial sem data.
+
+`GET /api/v1/alunos/{id}/graduacoes` lista o histórico e `POST` no mesmo caminho
+registra `faixa`, `data` (`YYYY-MM-DD`), `grau` opcional (inteiro não negativo)
+e `observacoes` opcionais. As rotas exigem autenticação e respeitam a academia.
+Não são permitidas datas futuras nem edição ou exclusão de registros individuais.
+Ao excluir um aluno, seu histórico também é excluído.
+
+O registro datado mais recente determina a faixa e o nível atuais; em datas
+iguais, prevalece o último registro criado. Registros sem data ficam após os
+datados: ao registrar uma graduação datada, ela prevalece sobre a faixa inicial
+sem data. As colunas `faixa` e `nivel` de `alunos` são projeções atualizadas na
+mesma transação. Alterações de faixa devem usar a rota de graduações, não o PUT
+de cadastro. Reverter a migration remove o histórico.
+
+### Dados de exemplo
+
+Somente em ambiente `local` ou `testing`, configure `SEED_SENHA_EXEMPLO` no
+`.env` com uma senha de pelo menos oito caracteres e execute `php artisan db:seed`.
+O seed cria uma academia, um responsável, sua credencial e um aluno com endereço.
+Entre com `responsavel.seed@example.com` e a senha configurada. A senha é
+armazenada como hash e os tokens são gerados apenas ao fazer login.
+
+O nome `Academia Exemplo (Seed)` e os e-mails `responsavel.seed@example.com` e
+`aluno.seed@example.com` são reservados para esses dados. A reexecução preserva
+os registros e a senha existentes; mudar a variável não redefine a senha.
+Não execute o seed com dados de produção.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

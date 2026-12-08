@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Dominio\Aluno\Exceptions\AlunoDuplicado;
+use App\Dominio\Aluno\Exceptions\FaixaAlteradaForaDaGraduacao;
+use App\Dominio\Aluno\Exceptions\GraduacaoInvalida;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -24,5 +26,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 'message' => $erro->getMessage(),
                 'errors' => $erro->erros,
             ], 422);
+        });
+        $exceptions->render(function (FaixaAlteradaForaDaGraduacao $erro): JsonResponse {
+            return response()->json(['message' => $erro->getMessage(), 'errors' => ['faixa' => [$erro->getMessage()]]], 422);
+        });
+        $exceptions->render(function (GraduacaoInvalida $erro): JsonResponse {
+            return response()->json(['message' => $erro->getMessage()], 422);
         });
     })->create();

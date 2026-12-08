@@ -8,6 +8,7 @@ use App\Dominio\Aluno\Contratos\AlunoRepositorio;
 use App\Dominio\Aluno\DTOS\AlunoInput;
 use App\Dominio\Aluno\Entidades\Aluno;
 use App\Dominio\Aluno\Exceptions\AlunoDuplicado;
+use App\Dominio\Aluno\Exceptions\FaixaAlteradaForaDaGraduacao;
 
 final readonly class AlunoApplicationService
 {
@@ -25,6 +26,10 @@ final readonly class AlunoApplicationService
         $anterior = $this->alunos->buscar($academiaId, $id);
         if ($anterior === null) {
             return null;
+        }
+
+        if ($input->faixa !== $anterior->faixa) {
+            throw new FaixaAlteradaForaDaGraduacao;
         }
 
         $this->validarUnicidade($academiaId, $input, $id);
