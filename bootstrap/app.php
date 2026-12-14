@@ -7,6 +7,9 @@ use App\Dominio\Aluno\Exceptions\CadastroInvalido;
 use App\Dominio\Aluno\Exceptions\FaixaAlteradaForaDaGraduacao;
 use App\Dominio\Aluno\Exceptions\GraduacaoInvalida;
 use App\Dominio\Contrato\Exceptions\ContratoInvalido;
+use App\Dominio\Financeiro\Exceptions\FinanceiroInvalido;
+use App\Dominio\GatewayPagamento\Exceptions\ConfiguracaoGatewayInvalida;
+use App\Dominio\GatewayPagamento\Exceptions\GatewayPagamentoIndisponivel;
 use App\Dominio\Turma\Exceptions\TurmaInvalida;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -41,5 +44,11 @@ return Application::configure(basePath: dirname(__DIR__))
         });
         $exceptions->render(function (TurmaInvalida $erro): JsonResponse {
             return response()->json(['message' => $erro->getMessage()], 422);
+        });
+        $exceptions->render(function (FinanceiroInvalido|ConfiguracaoGatewayInvalida $erro): JsonResponse {
+            return response()->json(['message' => $erro->getMessage()], 422);
+        });
+        $exceptions->render(function (GatewayPagamentoIndisponivel $erro): JsonResponse {
+            return response()->json(['message' => $erro->getMessage()], 503);
         });
     })->create();
