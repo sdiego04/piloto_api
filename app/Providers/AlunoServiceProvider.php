@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Dominio\Aluno\Application\Consultas\AlunosDaTurma;
 use App\Dominio\Aluno\Contratos\AlunoRepositorio;
 use App\Dominio\Aluno\Contratos\GraduacaoRepositorio;
 use App\Dominio\Aluno\Contratos\TransacaoAluno;
@@ -17,6 +18,7 @@ final class AlunoServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(AlunoRepositorio::class, AlunoRepository::class);
+        $this->app->bind(AlunosDaTurma::class, AlunoRepository::class);
         $this->app->bind(GraduacaoRepositorio::class, GraduacaoRepository::class);
         $this->app->bind(TransacaoAluno::class, TransacaoAlunoDB::class);
     }

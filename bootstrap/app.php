@@ -7,6 +7,7 @@ use App\Dominio\Aluno\Exceptions\CadastroInvalido;
 use App\Dominio\Aluno\Exceptions\FaixaAlteradaForaDaGraduacao;
 use App\Dominio\Aluno\Exceptions\GraduacaoInvalida;
 use App\Dominio\Contrato\Exceptions\ContratoInvalido;
+use App\Dominio\Turma\Exceptions\TurmaInvalida;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -36,6 +37,9 @@ return Application::configure(basePath: dirname(__DIR__))
             return response()->json(['message' => $erro->getMessage()], 422);
         });
         $exceptions->render(function (CadastroInvalido|ContratoInvalido $erro): JsonResponse {
+            return response()->json(['message' => $erro->getMessage()], 422);
+        });
+        $exceptions->render(function (TurmaInvalida $erro): JsonResponse {
             return response()->json(['message' => $erro->getMessage()], 422);
         });
     })->create();

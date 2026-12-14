@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Dominio\Aluno\Infraestrutura;
 
+use App\Dominio\Aluno\Application\Consultas\AlunosDaTurma;
+use App\Dominio\Aluno\Application\DTOS\AlunoDaTurma;
 use App\Dominio\Aluno\Contratos\AlunoRepositorio;
 use App\Dominio\Aluno\Entidades\Aluno;
 use App\Dominio\Aluno\Entidades\Faixa;
@@ -16,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use stdClass;
 
-final class AlunoRepository implements AlunoRepositorio
+final class AlunoRepository implements AlunoRepositorio, AlunosDaTurma
 {
     public function buscar(int $academiaId, string $id): ?Aluno
     {
@@ -36,6 +38,17 @@ final class AlunoRepository implements AlunoRepositorio
             'items' => $models->map(fn (AlunoModel $model): Aluno => $this->entidade($model, $responsaveis->get($model->id)))->all(),
             'total' => $total,
         ];
+    }
+
+    public function listarDaTurma(int $academiaId, string $nomeTurma): array
+    {
+        return AlunoModel::query()
+            ->where('academia_id', $academiaId)
+            ->where('nome_turma', $nomeTurma)
+            ->orderBy('nome_completo')
+            ->get()
+            ->map(fn (AlunoModel $model): AlunoDaTurma => new AlunoDaTurma($model->uid, $model->nome_completo))
+            ->all();
     }
 
     public function duplicidades(int $academiaId, string $cpf, string $email, ?string $ignorarId): array
