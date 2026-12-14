@@ -55,6 +55,25 @@ tenha responsável, a edição é rejeitada; o fluxo de substituição ou aditiv
 contratos ainda não está disponível. Ao excluir um aluno, seus dados de
 responsável e contrato também são excluídos.
 
+## Turmas e presença
+
+Execute `php artisan migrate` para criar turmas, horários recorrentes e registros
+de presença. As rotas exigem `Authorization: Bearer <access_token>` e isolam os
+dados pela academia autenticada.
+
+`GET /api/v1/turmas` lista as turmas. `POST` e `PUT /api/v1/turmas/{id}` recebem
+`nome`, `nivel` (`beginner`, `kids` ou `advanced`), `professor` e `horarios`,
+uma lista de itens com `diaSemana` (domingo `0` a sábado `6`), `inicio` e `fim`
+em `HH:mm`. `DELETE /api/v1/turmas/{id}` não permite remover turmas que ainda
+tenham alunos vinculados.
+
+`GET /api/v1/turmas/semana?inicioSemana=YYYY-MM-DD` recebe a segunda-feira da
+semana e retorna as aulas recorrentes, seus alunos e presenças. O vínculo usa o
+campo `nomeTurma` do cadastro de aluno; por isso, o nome de uma turma com alunos
+não pode ser alterado. `PUT /api/v1/turmas/{id}/presencas` recebe `data`,
+`alunoId` (UUID) e `presente` (booleano). O registro é atualizado por turma,
+data e aluno, sem duplicar presenças.
+
 ### Histórico de graduações
 
 Execute `php artisan migrate` para criar o histórico e importar a faixa atual dos
