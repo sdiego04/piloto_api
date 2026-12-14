@@ -19,6 +19,7 @@ final class TurmaResource extends JsonResource
             'nome' => $this->nome,
             'nivel' => $this->nivel->value,
             'professor' => $this->professor,
+            'alunosIds' => $this->alunoIds,
             'horarios' => array_map(
                 static fn (HorarioTurma $horario): array => [
                     'diaSemana' => $horario->diaSemana,

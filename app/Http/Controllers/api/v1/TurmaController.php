@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\api\v1;
 
+use App\Dominio\Aluno\Application\DTOS\AlunoDaTurma;
 use App\Dominio\Turma\Servicos\TurmaApplicationService;
 use App\Dominio\Usuario\Application\UsuarioAutenticado;
+use App\Http\Requests\BuscarAlunosDaTurmaRequest;
 use App\Http\Requests\ListarSemanaTurmasRequest;
 use App\Http\Requests\RegistrarPresencaRequest;
 use App\Http\Requests\SalvarTurmaRequest;
@@ -21,6 +23,36 @@ final readonly class TurmaController
     public function index(Request $request): JsonResponse
     {
         return TurmaResource::collection($this->turmas->listar($this->academiaId($request)))->response();
+    }
+
+    public function buscarAlunos(BuscarAlunosDaTurmaRequest $request): JsonResponse
+    {
+        $dados = $request->validated();
+        $alunos = $this->turmas->buscarAlunos(
+            $this->academiaId($request),
+            $dados['nome'],
+            $dados['turmaId'] ?? null,
+        );
+
+        return response()->json([
+            'data' => array_map(
+                static fn (AlunoDaTurma $aluno): array => ['id' => $aluno->id, 'name' => $aluno->nome],
+                $alunos,
+            ),
+        ]);
+    }
+
+    public function alunos(Request $request, string $id): JsonResponse
+    {
+        $alunos = $this->turmas->alunosVinculados($this->academiaId($request), $id);
+        abort_if($alunos === null, 404, 'Turma não encontrada.');
+
+        return response()->json([
+            'data' => array_map(
+                static fn (AlunoDaTurma $aluno): array => ['id' => $aluno->id, 'name' => $aluno->nome],
+                $alunos,
+            ),
+        ]);
     }
 
     public function store(SalvarTurmaRequest $request): JsonResponse

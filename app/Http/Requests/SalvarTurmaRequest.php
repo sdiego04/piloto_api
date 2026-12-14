@@ -28,6 +28,8 @@ final class SalvarTurmaRequest extends FormRequest
             'horarios.*.diaSemana' => ['required', 'integer', 'between:0,6', 'distinct:strict'],
             'horarios.*.inicio' => ['required', 'date_format:H:i'],
             'horarios.*.fim' => ['required', 'date_format:H:i'],
+            'alunosIds' => ['sometimes', 'array', 'max:200'],
+            'alunosIds.*' => ['required', 'uuid', 'distinct:strict'],
         ];
     }
 
@@ -47,6 +49,7 @@ final class SalvarTurmaRequest extends FormRequest
                 ),
                 $dados['horarios'],
             ),
+            alunoIds: array_key_exists('alunosIds', $dados) ? array_values($dados['alunosIds']) : null,
         );
     }
 }

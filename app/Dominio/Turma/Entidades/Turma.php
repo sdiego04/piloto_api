@@ -9,7 +9,10 @@ use App\Dominio\Turma\ObjetoDeValor\HorarioTurma;
 
 final readonly class Turma
 {
-    /** @param list<HorarioTurma> $horarios */
+    /**
+     * @param  list<HorarioTurma>  $horarios
+     * @param  list<string>  $alunoIds
+     */
     public function __construct(
         public ?string $id,
         public int $academiaId,
@@ -17,6 +20,7 @@ final readonly class Turma
         public NivelTurma $nivel,
         public string $professor,
         public array $horarios,
+        public array $alunoIds = [],
     ) {
         if (trim($nome) === '' || trim($professor) === '' || $horarios === []) {
             throw new TurmaInvalida('Informe o nome, o professor e ao menos um horário para a turma.');
@@ -31,6 +35,9 @@ final readonly class Turma
             $horarios,
         )))) {
             throw new TurmaInvalida('A turma não pode ter mais de um horário no mesmo dia.');
+        }
+        if (count($alunoIds) !== count(array_unique($alunoIds))) {
+            throw new TurmaInvalida('Um aluno não pode ser vinculado mais de uma vez à mesma turma.');
         }
     }
 }

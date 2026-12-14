@@ -40,13 +40,41 @@ final readonly class TurmaApplicationService
         return $this->turmas->buscar($academiaId, $id);
     }
 
+    /** @return list<AlunoDaTurma> */
+    public function buscarAlunos(int $academiaId, string $nome, ?string $turmaId = null): array
+    {
+        if ($turmaId === null) {
+            return $this->alunos->buscarPorNome($academiaId, $nome);
+        }
+
+        $turma = $this->turmas->buscar($academiaId, $turmaId);
+        if ($turma === null) {
+            return [];
+        }
+
+        return $this->alunos->buscarPorNome($academiaId, $nome, $turma->alunoIds);
+    }
+
+    /** @return list<AlunoDaTurma>|null */
+    public function alunosVinculados(int $academiaId, string $turmaId): ?array
+    {
+        $turma = $this->turmas->buscar($academiaId, $turmaId);
+        if ($turma === null) {
+            return null;
+        }
+
+        return $this->alunos->buscarPorIds($academiaId, $turma->alunoIds);
+    }
+
     public function cadastrar(int $academiaId, TurmaInput $input): Turma
     {
+        $alunoIds = $input->alunoIds ?? [];
+        $this->validarAlunos($academiaId, $alunoIds);
         if ($this->turmas->existeNome($academiaId, trim($input->nome))) {
             throw new TurmaInvalida('Já existe uma turma com este nome nesta academia.');
         }
 
-        return $this->turmas->salvar($this->montar($academiaId, $input));
+        return $this->turmas->salvar($this->montar($academiaId, $input, alunoIds: $alunoIds));
     }
 
     public function atualizar(int $academiaId, string $id, TurmaInput $input): ?Turma
@@ -55,14 +83,13 @@ final readonly class TurmaApplicationService
         if ($anterior === null) {
             return null;
         }
+        $alunoIds = $input->alunoIds ?? $anterior->alunoIds;
+        $this->validarAlunos($academiaId, $alunoIds);
         if ($this->turmas->existeNome($academiaId, trim($input->nome), $id)) {
             throw new TurmaInvalida('Já existe uma turma com este nome nesta academia.');
         }
-        if ($anterior->nome !== trim($input->nome) && $this->alunos->listarDaTurma($academiaId, $anterior->nome) !== []) {
-            throw new TurmaInvalida('Não é possível renomear uma turma que já possui alunos vinculados.');
-        }
 
-        return $this->turmas->salvar($this->montar($academiaId, $input, $id));
+        return $this->turmas->salvar($this->montar($academiaId, $input, $id, $alunoIds));
     }
 
     public function excluir(int $academiaId, string $id): bool
@@ -71,7 +98,7 @@ final readonly class TurmaApplicationService
         if ($turma === null) {
             return false;
         }
-        if ($this->alunos->listarDaTurma($academiaId, $turma->nome) !== []) {
+        if ($turma->alunoIds !== []) {
             throw new TurmaInvalida('Não é possível excluir uma turma que possui alunos vinculados.');
         }
 
@@ -93,7 +120,7 @@ final readonly class TurmaApplicationService
             $mapaPresencas[$this->chavePresenca($presenca->turmaId, $presenca->data, $presenca->alunoId)] = $presenca->presente;
         }
         foreach ($turmas as $turma) {
-            $alunosPorTurma[$turma->id ?? ''] = $this->alunos->listarDaTurma($academiaId, $turma->nome);
+            $alunosPorTurma[$turma->id ?? ''] = $this->alunos->buscarPorIds($academiaId, $turma->alunoIds);
         }
 
         for ($offset = 0; $offset < 6; $offset++) {
@@ -163,8 +190,7 @@ final readonly class TurmaApplicationService
             throw new TurmaInvalida('A turma não possui aula na data informada.');
         }
 
-        $alunos = $this->alunos->listarDaTurma($academiaId, $turma->nome);
-        if (! in_array($alunoId, array_map(static fn (AlunoDaTurma $aluno): string => $aluno->id, $alunos), true)) {
+        if (! in_array($alunoId, $turma->alunoIds, true)) {
             throw new TurmaInvalida('O aluno não está vinculado a esta turma.');
         }
 
@@ -174,7 +200,8 @@ final readonly class TurmaApplicationService
         );
     }
 
-    private function montar(int $academiaId, TurmaInput $input, ?string $id = null): Turma
+    /** @param list<string>|null $alunoIds */
+    private function montar(int $academiaId, TurmaInput $input, ?string $id = null, ?array $alunoIds = null): Turma
     {
         return new Turma(
             id: $id,
@@ -183,7 +210,16 @@ final readonly class TurmaApplicationService
             nivel: $input->nivel,
             professor: trim($input->professor),
             horarios: $input->horarios,
+            alunoIds: $alunoIds ?? $input->alunoIds ?? [],
         );
+    }
+
+    /** @param list<string> $alunoIds */
+    private function validarAlunos(int $academiaId, array $alunoIds): void
+    {
+        if (count($alunoIds) !== count($this->alunos->buscarPorIds($academiaId, $alunoIds))) {
+            throw new TurmaInvalida('Um ou mais alunos não pertencem a esta academia.');
+        }
     }
 
     private function chavePresenca(string $turmaId, string $data, string $alunoId): string

@@ -62,6 +62,15 @@ final class TurmaRepository implements TurmaRepositorio
                     'updated_at' => now(),
                 ]);
             }
+            DB::table('turma_alunos')->where('turma_id', $model->id)->delete();
+            foreach ($turma->alunoIds as $alunoId) {
+                DB::table('turma_alunos')->insert([
+                    'turma_id' => $model->id,
+                    'aluno_uid' => $alunoId,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
 
             return $this->entidade($model);
         });
@@ -112,6 +121,11 @@ final class TurmaRepository implements TurmaRepositorio
                 $horario->fim,
             ))
             ->all();
+        $alunoIds = DB::table('turma_alunos')
+            ->where('turma_id', $model->id)
+            ->orderBy('aluno_uid')
+            ->pluck('aluno_uid')
+            ->all();
 
         return new Turma(
             id: $model->uid,
@@ -120,6 +134,7 @@ final class TurmaRepository implements TurmaRepositorio
             nivel: NivelTurma::from($model->nivel),
             professor: $model->professor,
             horarios: $horarios,
+            alunoIds: $alunoIds,
         );
     }
 }

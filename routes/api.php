@@ -41,6 +41,8 @@ Route::group(['prefix' => 'v1'], function () {
         Route::get('alunos', [AlunoController::class, 'index']);
         Route::post('alunos', [AlunoController::class, 'store']);
         Route::get('turmas/semana', [TurmaController::class, 'semana']);
+        Route::get('turmas/alunos', [TurmaController::class, 'buscarAlunos']);
+        Route::get('turmas/{id}/alunos', [TurmaController::class, 'alunos']);
         Route::get('turmas', [TurmaController::class, 'index']);
         Route::post('turmas', [TurmaController::class, 'store']);
         Route::put('turmas/{id}/presencas', [TurmaController::class, 'presenca']);

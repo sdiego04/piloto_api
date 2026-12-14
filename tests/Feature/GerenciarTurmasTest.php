@@ -16,17 +16,18 @@ final class GerenciarTurmasTest extends TestCase
     {
         $token = $this->cadastrarConta('turmas@example.com');
         $segunda = now()->startOfWeek()->toDateString();
+        $alunoId = $this->withToken($token)->postJson('/api/v1/alunos', $this->aluno())
+            ->assertCreated()->json('data.id');
         $turma = $this->withToken($token)->postJson('/api/v1/turmas', [
             'nome' => 'Avançado',
             'nivel' => 'advanced',
             'professor' => 'Diego Santos',
             'horarios' => [['diaSemana' => 1, 'inicio' => '19:00', 'fim' => '20:30']],
+            'alunosIds' => [$alunoId],
         ])->assertCreated()
             ->assertJsonPath('data.nome', 'Avançado')
+            ->assertJsonPath('data.alunosIds.0', $alunoId)
             ->json('data.id');
-
-        $alunoId = $this->withToken($token)->postJson('/api/v1/alunos', $this->aluno())
-            ->assertCreated()->json('data.id');
 
         $this->withToken($token)->getJson("/api/v1/turmas/semana?inicioSemana={$segunda}")
             ->assertOk()
@@ -68,12 +69,60 @@ final class GerenciarTurmasTest extends TestCase
             ->assertCreated()->json('data.id');
 
         $this->withToken($segundo)->getJson("/api/v1/turmas/{$turma}")->assertNotFound();
+        $this->withToken($primeiro)->postJson('/api/v1/turmas', [
+            'nome' => 'Alunos externos',
+            'nivel' => 'beginner',
+            'professor' => 'Rafael Mendes',
+            'horarios' => [['diaSemana' => 2, 'inicio' => '07:00', 'fim' => '08:00']],
+            'alunosIds' => [$aluno],
+        ])->assertUnprocessable();
         $this->withToken($primeiro)->putJson("/api/v1/turmas/{$turma}/presencas", [
             'data' => now()->startOfWeek()->toDateString(),
             'alunoId' => $aluno,
             'presente' => true,
         ])->assertUnprocessable();
         self::assertSame(0, DB::table('presencas_turmas')->count());
+    }
+
+    public function test_busca_alunos_por_nome_limitada_a_academia_e_rejeita_ids_duplicados(): void
+    {
+        $token = $this->cadastrarConta('busca-turma@example.com');
+        $outraAcademia = $this->cadastrarConta('busca-outra-turma@example.com');
+        $aluno = $this->withToken($token)->postJson('/api/v1/alunos', $this->aluno())
+            ->assertCreated()->json('data.id');
+        $this->withToken($outraAcademia)->postJson('/api/v1/alunos', $this->aluno())
+            ->assertCreated();
+        $turma = $this->withToken($token)->postJson('/api/v1/turmas', [
+            'nome' => 'Turma de busca',
+            'nivel' => 'beginner',
+            'professor' => 'Rafael Mendes',
+            'horarios' => [['diaSemana' => 2, 'inicio' => '07:00', 'fim' => '08:00']],
+            'alunosIds' => [$aluno],
+        ])->assertCreated()->json('data.id');
+
+        $this->withToken($token)->getJson('/api/v1/turmas/alunos?nome=Aluno')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $aluno)
+            ->assertJsonPath('data.0.name', 'Aluno Exemplo');
+        $this->withToken($token)->getJson("/api/v1/turmas/alunos?nome=Aluno&turmaId={$turma}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $aluno);
+        $this->withToken($token)->getJson("/api/v1/turmas/{$turma}/alunos")
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $aluno);
+        $this->withToken($token)->getJson('/api/v1/turmas/alunos?nome=A')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('nome');
+
+        $this->withToken($token)->postJson('/api/v1/turmas', [
+            'nome' => 'Turma duplicada',
+            'nivel' => 'beginner',
+            'professor' => 'Rafael Mendes',
+            'horarios' => [['diaSemana' => 2, 'inicio' => '07:00', 'fim' => '08:00']],
+            'alunosIds' => [$aluno, $aluno],
+        ])->assertUnprocessable()->assertJsonValidationErrors('alunosIds.1');
     }
 
     public function test_rejeita_horarios_invalidos_e_turmas_com_nomes_duplicados(): void
@@ -102,12 +151,20 @@ final class GerenciarTurmasTest extends TestCase
             'professor' => 'Rafael Mendes',
             'horarios' => [['diaSemana' => 1, 'inicio' => '07:00', 'fim' => '08:00']],
         ];
-        $turmaComAluno = $this->withToken($token)->postJson('/api/v1/turmas', ['nome' => 'Iniciante', ...$base])
+        $alunoId = $this->withToken($token)->postJson('/api/v1/alunos', $this->aluno('Iniciante'))
             ->assertCreated()->json('data.id');
-        $this->withToken($token)->postJson('/api/v1/alunos', $this->aluno('Iniciante'))->assertCreated();
+        $turmaComAluno = $this->withToken($token)->postJson('/api/v1/turmas', [
+            'nome' => 'Iniciante',
+            ...$base,
+            'alunosIds' => [$alunoId],
+        ])->assertCreated()->json('data.id');
 
-        $this->withToken($token)->putJson("/api/v1/turmas/{$turmaComAluno}", ['nome' => 'Novos alunos', ...$base])
-            ->assertUnprocessable();
+        $this->withToken($token)->putJson("/api/v1/turmas/{$turmaComAluno}", [
+            'nome' => 'Novos alunos',
+            ...$base,
+        ])->assertOk()
+            ->assertJsonPath('data.nome', 'Novos alunos')
+            ->assertJsonPath('data.alunosIds.0', $alunoId);
         $this->withToken($token)->deleteJson("/api/v1/turmas/{$turmaComAluno}")->assertUnprocessable();
 
         $turmaVazia = $this->withToken($token)->postJson('/api/v1/turmas', ['nome' => 'Kids', ...$base])

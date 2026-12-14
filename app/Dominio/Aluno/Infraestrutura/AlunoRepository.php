@@ -40,11 +40,32 @@ final class AlunoRepository implements AlunoRepositorio, AlunosDaTurma
         ];
     }
 
-    public function listarDaTurma(int $academiaId, string $nomeTurma): array
+    public function buscarPorNome(int $academiaId, string $nome, ?array $ids = null): array
     {
+        if ($ids === []) {
+            return [];
+        }
+
         return AlunoModel::query()
             ->where('academia_id', $academiaId)
-            ->where('nome_turma', $nomeTurma)
+            ->where('nome_completo', 'like', "%{$nome}%")
+            ->when($ids !== null, fn ($query) => $query->whereIn('uid', $ids))
+            ->orderBy('nome_completo')
+            ->limit(20)
+            ->get()
+            ->map(fn (AlunoModel $model): AlunoDaTurma => new AlunoDaTurma($model->uid, $model->nome_completo))
+            ->all();
+    }
+
+    public function buscarPorIds(int $academiaId, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return AlunoModel::query()
+            ->where('academia_id', $academiaId)
+            ->whereIn('uid', $ids)
             ->orderBy('nome_completo')
             ->get()
             ->map(fn (AlunoModel $model): AlunoDaTurma => new AlunoDaTurma($model->uid, $model->nome_completo))
